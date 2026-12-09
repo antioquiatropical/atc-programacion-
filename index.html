@@ -115,7 +115,7 @@
   <p id="sub">Antioquia Trópical Club</p>
 </header>
 <main>
- 
+
 <!-- ═════════ PERSONAL ═════════ -->
 <section id="vPersonal" class="hidden">
   <div id="vLista">
@@ -127,7 +127,7 @@
   </div>
   <div id="tar"></div>
 </section>
- 
+
 <!-- ═════════ ADMIN ═════════ -->
 <section id="vAdmin" class="hidden">
   <div id="login" class="card">
@@ -153,7 +153,7 @@
     </div>
   </div>
 </section>
- 
+
 <!-- ═════════ LÍDERES ═════════ -->
 <section id="vLider" class="hidden">
   <div id="loginL" class="card">
@@ -166,7 +166,7 @@
   </div>
   <div id="panLider" class="hidden"></div>
 </section>
- 
+
 <section id="vPort" class="hidden">
   <div id="loginP" class="card">
     <label class="muted" for="claveP">Clave de portería</label>
@@ -176,7 +176,7 @@
   </div>
   <div id="panPort" class="hidden"></div>
 </section>
- 
+
 </main>
 <script>
 const API = 'https://script.google.com/macros/s/AKfycbxxIKv5_wuNnR2BymOE_v9LchS4NtAndwXOb1_6TYBLpNfqJ4_PeJs-FjsGgbtKXhJL/exec';
@@ -194,7 +194,7 @@ const run = async (fn, ...args) => {
 };
 const cap = s => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
 const mmss = ms => { ms = Math.max(0, ms); const m = Math.floor(ms/60000), s = Math.floor(ms%60000/1000); return m + ':' + String(s).padStart(2,'0'); };
- 
+
 /* ───── Personal ───── */
 let tReloj = null, offset = 0, datos = null;
 const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
@@ -294,7 +294,7 @@ async function responder(t, r) {
   try { pintar(await run('responder', t.id, r)); }
   catch (e) { alert(e.message); $('bOk').disabled = $('bNo').disabled = false; }
 }
- 
+
 /* ───── Admin ───── */
 let clave = '', fechaSel = '', tAuto = null, tCuenta = null;
 const CLS = { 'Confirmó':'ok', 'No puede':'no', 'Pendiente':'pend', 'No confirmó':'venc', 'No aplica – vinculado':'na', 'Reemplazado':'reemp' };
@@ -305,11 +305,24 @@ async function cargarSalidas(fecha) {
   try {
     const d = await run('vistaSalidas', credSal, fecha || fechaSal);
     pintarSalidas(d);
-    clearTimeout(tSal); tSal = setTimeout(function re() { if (panelSal.querySelector('.repBox')) { tSal = setTimeout(re, 60000); return; } cargarSalidas(); }, 60000);
+    clearTimeout(tSal); tSal = setTimeout(function re() { if (panelSal.querySelector('.repBox') || (document.activeElement && document.activeElement.id === 'buscaSal')) { tSal = setTimeout(re, 60000); return; } cargarSalidas(); }, 60000);
     return true;
   } catch (e) { panelSal.innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; return false; }
 }
 let areaSalSel = null, ultimaSal = null;
+let buscaSal = '', soloPend = false;
+const normB = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function filtrarSal() {
+  if (!panelSal) return;
+  const q = normB(buscaSal).trim().split(/\s+/).filter(Boolean);
+  let vis = 0;
+  panelSal.querySelectorAll('.sal').forEach(r => {
+    const ok = q.every(w => r.dataset.q.indexOf(w) >= 0) && (!soloPend || r.dataset.p === '1');
+    r.style.display = ok ? '' : 'none'; if (ok) vis++;
+  });
+  panelSal.querySelectorAll('.lgrupo').forEach(g => { g.style.display = [...g.querySelectorAll('.sal')].some(r => r.style.display !== 'none') ? '' : 'none'; });
+  const m = panelSal.querySelector('#sinRes'); if (m) m.style.display = vis ? 'none' : '';
+}
 function pintarSalidas(d) {
   ultimaSal = d;
   fechaSal = d.fecha;
@@ -324,6 +337,7 @@ function pintarSalidas(d) {
   if (conGente.length > 1) h += '<div class="filtros fA">' + ['Todas'].concat(conGente).map(a =>
     `<button data-a="${esc(a)}" class="${a === areaSalSel ? 'act' : ''}">${esc(a)}${propias.indexOf(a) >= 0 ? ' ★' : ''}</button>`).join('') + '</div>';
   if (total) h += `<p class="muted">Reportadas: <b>${rep}</b> de ${total}</p>`;
+  if (total) h += `<div class="buscaBox" style="display:flex;gap:8px;align-items:center;margin:6px 0 10px"><input type="text" id="buscaSal" placeholder="🔎 Buscar persona o punto…" value="${esc(buscaSal)}" autocomplete="off" style="flex:1"><button id="bPend" class="${soloPend ? 'act' : ''}" style="border:1px solid var(--borde);background:${soloPend ? 'var(--verde)' : '#fff'};color:${soloPend ? '#fff' : 'inherit'};border-radius:20px;padding:10px 12px;white-space:nowrap;cursor:pointer">Sin reportar</button></div><p id="sinRes" class="muted" style="display:none">Nadie coincide con la búsqueda.</p>`;
   if (d.mensaje) { h += `<div class="okmsg">${esc(d.mensaje)}</div>`; d.mensaje = ''; }
   const lote = lista.filter(p => !p.salida && p.prog && p.progYa);
   if (lote.length) h += `<button class="bLote" data-ids="${esc(lote.map(p => p.id).join(','))}">✓ Confirmar las salidas programadas que ya pasaron (${lote.length})</button>`;
@@ -336,7 +350,7 @@ function pintarSalidas(d) {
       ? `<div class="salio">Salió ${esc(p.salida)}<small>${esc(p.corregido ? 'corrigió ' + p.corregido : p.reporto)}${p.manual ? ' · <span class="manual">hora a mano</span>' : ''}${p.confProg ? ' · programada' : ''}</small>${d.puedeCorregir ? `<button class="bCor" data-id="${esc(p.id)}" data-n="${esc(p.persona)}" data-h="${esc(p.salida)}">Corregir</button>` : ''}</div>`
       : `<div class="acc">${p.prog ? `<button class="bProg" data-id="${esc(p.id)}" data-n="${esc(p.persona)}" data-h="${esc(p.prog)}" ${p.progYa ? '' : 'disabled title="Aún no llega la hora programada"'}>✓ ${esc(p.prog)}</button>` : ''}<button class="bRep" data-id="${esc(p.id)}" data-n="${esc(p.persona)}">Reportar</button><button class="bNA" data-id="${esc(p.id)}" data-n="${esc(p.persona)}">No asistió</button></div>`;
     const txtProg = p.prog ? ' · Salida programada ' + p.prog : ' · Sin salida programada';
-    return `<div class="sal" data-row="${esc(p.id)}"><div><div class="n">${esc(p.persona)}</div><div class="o">Entrada ${esc(p.hora)}${esc(txtProg)} · ${esc(p.estado === 'No aplica – vinculado' ? 'Vinculado' : p.estado)}</div></div>${der}</div>`;
+    return `<div class="sal" data-row="${esc(p.id)}" data-p="${p.salida ? '0' : '1'}" data-q="${esc(normB(p.persona + ' ' + p.punto + ' ' + p.area))}"><div><div class="n">${esc(p.persona)}</div><div class="o">Entrada ${esc(p.hora)}${esc(txtProg)} · ${esc(p.estado === 'No aplica – vinculado' ? 'Vinculado' : p.estado)}</div></div>${der}</div>`;
   }).join('') + '</div>').join('');
   if (d.fecha && !total) h += '<p class="muted">No hay personas programadas en esta área este día.</p>';
   h += '<p class="muted" style="margin-top:14px">Horas en militar con cuartos (18.25 = 6:15 p. m.), al cuarto más cercano. ★ = tu área. Puedes reportar la salida de cualquier área para apoyar a otro líder. «Reportar»: elige «Ahora» o escribe la hora real si reportas tarde. «No asistió»: si la persona no vino. Solo se reporta una vez' +
@@ -344,6 +358,11 @@ function pintarSalidas(d) {
   panelSal.innerHTML = h;
   panelSal.querySelectorAll('.dias button').forEach(b => b.onclick = () => cargarSalidas(b.dataset.k));
   panelSal.querySelectorAll('.fA button').forEach(b => b.onclick = () => { areaSalSel = b.dataset.a; pintarSalidas(ultimaSal); });
+  const ib = panelSal.querySelector('#buscaSal');
+  if (ib) ib.oninput = () => { buscaSal = ib.value; filtrarSal(); };
+  const bp = panelSal.querySelector('#bPend');
+  if (bp) bp.onclick = () => { soloPend = !soloPend; pintarSalidas(ultimaSal); };
+  filtrarSal();
   panelSal.querySelectorAll('.bProg').forEach(b => b.onclick = async () => {
     if (!confirm('¿' + b.dataset.n + ' salió a la hora programada, ' + b.dataset.h + '?')) return;
     b.disabled = true;
@@ -394,7 +413,7 @@ function pintarSalidas(d) {
     try { pintarSalidas(await run('reportarSalida', credSal, b.dataset.id, h2)); } catch (e) { alert(e.message); }
   });
 }
- 
+
 /* ───── Líderes ───── */
 let claveP = '', fechaP = '', timerP = null;
 function initPorteria() {
@@ -427,7 +446,7 @@ async function cargarPorteria() {
   $('panPort').querySelectorAll('.dias button').forEach(b => b.onclick = () => { fechaP = b.dataset.k; cargarPorteria(); });
   clearTimeout(timerP); timerP = setTimeout(cargarPorteria, 60000);
 }
- 
+
 async function initLider() {
   $('vLider').classList.remove('hidden');
   $('sub').textContent = 'Reporte de salidas';
@@ -452,7 +471,7 @@ async function initLider() {
   $('claveL').addEventListener('keydown', e => { if (e.key === 'Enter') $('entrarL').click(); });
   if (guardada) entrar(guardada);
 }
- 
+
 function initAdmin() {
   $('vAdmin').classList.remove('hidden');
   panelSal = $('panSal');
@@ -572,10 +591,9 @@ function enlazarSug_(root) {
     } catch (e) { box.innerHTML = '<div class="sug">' + esc(e.message) + '</div>'; }
   });
 }
- 
- 
+
+
 if (VISTA === 'admin') initAdmin(); else if (VISTA === 'lider') initLider(); else if (VISTA === 'porteria') initPorteria(); else initPersonal();
 </script>
 </body>
 </html>
- 
