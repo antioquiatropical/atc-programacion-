@@ -1,1261 +1,598 @@
-/**
- * Aplicativo de programación ATC – Fases 1 y 2 (Radar P-098)
- * Publicar la programación del día · Confirmo / No puedo con reloj · Tablero de Manuel · Reporte de salidas de líderes
- *
- * Reglas:
- *  - Las pestañas existentes no se modifican. El bosquejo y la Planta solo se leen.
- *  - Pestañas nuevas que crea el aplicativo: «Confirmaciones», «Config», «Salidas» y «Líderes».
- *  - Quién trabaja y a qué hora: grilla del mes (manda). Punto o montaje y observación: bosquejo. Ambos solo se leen.
- *  - Las claves (tablero y líderes) NO se guardan en el archivo: quedan cifradas (SHA-256) en las propiedades del script.
- */
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programación ATC</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { --verde:#1e7d4f; --verde2:#e6f4ec; --rojo:#b3261e; --rojo2:#fbe9e7; --ambar:#a15c00; --ambar2:#fff3e0;
+          --gris:#5f6368; --gris2:#f1f3f4; --azul:#1a56db; --azul2:#e8f0fe; --borde:#dadce0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#202124; background:#fafafa; }
+  header { background:var(--verde); color:#fff; padding:14px 16px; }
+  header h1 { margin:0; font-size:18px; } header p { margin:2px 0 0; font-size:13px; opacity:.85; }
+  main { max-width:720px; margin:0 auto; padding:16px; }
+  input, select, button { font:inherit; }
+  input[type=text], input[type=password], select { width:100%; padding:12px; border:1px solid var(--borde); border-radius:10px; font-size:16px; background:#fff; }
+  .btn { border:0; border-radius:10px; padding:14px; font-size:16px; font-weight:600; cursor:pointer; width:100%; }
+  .btn:disabled { opacity:.5; cursor:default; }
+  .ok { background:var(--verde); color:#fff; } .no { background:#fff; color:var(--rojo); border:2px solid var(--rojo); }
+  .sec { background:var(--azul); color:#fff; }
+  .card { background:#fff; border:1px solid var(--borde); border-radius:14px; padding:16px; margin-top:14px; }
+  .lista button { display:block; width:100%; text-align:left; background:#fff; border:1px solid var(--borde); border-radius:10px; padding:12px; margin-top:8px; font-size:15px; cursor:pointer; }
+  .lista small { color:var(--gris); }
+  .dato { margin:8px 0; } .dato b { display:block; font-size:12px; color:var(--gris); font-weight:500; text-transform:uppercase; letter-spacing:.03em; }
+  .dato span { font-size:18px; }
+  .reloj { font-size:34px; font-weight:700; text-align:center; margin:12px 0 4px; font-variant-numeric:tabular-nums; }
+  .fila2 { display:flex; gap:10px; margin-top:12px; } .fila2 > * { flex:1; }
+  .aviso { border-radius:10px; padding:12px; margin-top:12px; font-weight:600; }
+  .a-ok { background:var(--verde2); color:var(--verde); } .a-no { background:var(--rojo2); color:var(--rojo); }
+  .a-amb { background:var(--ambar2); color:var(--ambar); } .a-gris { background:var(--gris2); color:var(--gris); }
+  .muted { color:var(--gris); font-size:13px; }
+  /* Tablero */
+  .kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px; }
+  .kpi { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:10px; text-align:center; }
+  .kpi b { display:block; font-size:24px; } .kpi span { font-size:12px; color:var(--gris); }
+  .grupo { margin-top:18px; } .grupo h3 { font-size:14px; margin:0 0 6px; color:var(--gris); }
+  .per { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; background:#fff; border:1px solid var(--borde);
+         border-left:6px solid var(--borde); border-radius:10px; padding:10px 12px; margin-top:6px; }
+  .per .n { font-weight:600; } .per .o { font-size:12px; color:var(--gris); margin-top:2px; } .per .w { font-size:12px; color:var(--ambar); margin-top:2px; }
+  .chip { white-space:nowrap; font-size:12px; font-weight:600; padding:4px 8px; border-radius:20px; }
+  .e-ok { border-left-color:var(--verde); } .c-ok { background:var(--verde2); color:var(--verde); }
+  .e-no { border-left-color:var(--rojo); } .c-no { background:var(--rojo2); color:var(--rojo); }
+  .e-pend { border-left-color:var(--ambar); } .c-pend { background:var(--ambar2); color:var(--ambar); }
+  .e-venc { border-left-color:#6b2fb3; } .c-venc { background:#f3e8fd; color:#6b2fb3; }
+  .e-na { border-left-color:var(--azul); } .c-na { background:var(--azul2); color:var(--azul); }
+  .e-reemp { opacity:.55; } .c-reemp { background:var(--gris2); color:var(--gris); }
+  .alerta { background:var(--rojo2); color:var(--rojo); border-radius:12px; padding:12px; margin-top:12px; font-size:14px; }
+  .dias { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .dias button { border:1px solid var(--borde); background:#fff; border-radius:20px; padding:8px 12px; font-size:14px; cursor:pointer; }
+  .dias button.act { background:var(--verde); color:#fff; border-color:var(--verde); }
+  .areas { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-bottom:10px; }
+  .areas button { border:1px solid var(--borde); background:#fff; border-radius:10px; padding:10px 6px; font-size:14px; font-weight:600; cursor:pointer; color:#202124; }
+  .areas button small { display:block; font-weight:400; color:var(--gris); font-size:12px; }
+  .areas button.act { background:var(--verde2); border-color:var(--verde); color:var(--verde); }
+  .titdia { font-size:17px; margin:4px 0 10px; }
+  .lgrupo h3 { font-size:13px; color:var(--verde); margin:16px 0 4px; text-transform:uppercase; letter-spacing:.03em; }
+  .lper { display:flex; gap:12px; width:100%; text-align:left; background:#fff; border:1px solid var(--borde); border-radius:10px; padding:12px; margin-top:6px; font-size:15px; cursor:pointer; }
+  .lper .h { color:var(--gris); min-width:64px; font-variant-numeric:tabular-nums; }
+  .volver { background:none; border:0; color:var(--azul); font-size:15px; padding:8px 0; cursor:pointer; }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; }
+  .tabs button { flex:1; border:1px solid var(--borde); background:#fff; border-radius:10px; padding:10px; font-weight:600; cursor:pointer; }
+  .tabs button.act { background:var(--verde2); border-color:var(--verde); color:var(--verde); }
+  .sal { display:flex; justify-content:space-between; align-items:center; gap:8px; background:#fff; border:1px solid var(--borde);
+         border-radius:10px; padding:10px 12px; margin-top:6px; }
+  .sal .n { font-weight:600; } .sal .o { font-size:12px; color:var(--gris); margin-top:2px; }
+  .bRep { border:0; background:var(--verde); color:#fff; border-radius:8px; padding:10px 14px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .salio { text-align:right; font-size:13px; color:var(--verde); font-weight:600; white-space:nowrap; }
+  .salio small { display:block; color:var(--gris); font-weight:400; }
+  .bCor { background:none; border:0; color:var(--azul); font-size:13px; cursor:pointer; padding:2px 0; }
+  .kpi.k-ok b { color:var(--verde); } .kpi.k-no b { color:var(--rojo); } .kpi.k-pend b { color:var(--ambar); }
+  .kpi.k-venc b { color:#6b2fb3; } .kpi.k-na b { color:var(--azul); }
+  .kpi.k-ok { border-top:4px solid var(--verde); } .kpi.k-no { border-top:4px solid var(--rojo); } .kpi.k-pend { border-top:4px solid var(--ambar); }
+  .kpi.k-venc { border-top:4px solid #6b2fb3; } .kpi.k-na { border-top:4px solid var(--azul); } .kpi.k-tot { border-top:4px solid #202124; }
+  .barra { height:10px; background:var(--gris2); border-radius:6px; overflow:hidden; display:flex; margin-top:12px; }
+  .barra span { height:100%; }
+  .leyenda { font-size:12px; color:var(--gris); margin-top:4px; }
+  details.caja { background:#fff; border:1px solid var(--borde); border-left:6px solid var(--rojo); border-radius:12px; padding:10px 12px; margin-top:12px; }
+  details.caja.venc { border-left-color:#6b2fb3; } details.caja.rev { border-left-color:var(--ambar); }
+  details.caja summary { font-weight:700; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center; }
+  details.caja summary::-webkit-details-marker { display:none; }
+  details.caja summary::after { content:'▾'; color:var(--gris); } details.caja[open] summary::after { content:'▴'; }
+  .mini h4 { font-size:12px; color:var(--gris); margin:10px 0 2px; text-transform:uppercase; letter-spacing:.03em; }
+  .mini .fila { font-size:14px; padding:4px 0; border-bottom:1px dashed var(--gris2); display:flex; justify-content:space-between; gap:8px; }
+  .mini .fila span { color:var(--gris); white-space:nowrap; }
+  .filtros { display:flex; gap:6px; flex-wrap:wrap; margin-top:14px; }
+  .filtros button { border:1px solid var(--borde); background:#fff; border-radius:20px; padding:6px 12px; font-size:13px; cursor:pointer; }
+  .filtros button.act { background:#202124; color:#fff; border-color:#202124; }
+  .bSug { border:1px solid var(--azul); background:var(--azul2); color:var(--azul); border-radius:8px; padding:5px 10px; font-size:12px; font-weight:600; cursor:pointer; margin-top:6px; }
+  .sug { background:var(--azul2); border-radius:10px; padding:10px 12px; margin:6px 0 4px; font-size:13px; }
+  .sug .c { background:#fff; border-radius:8px; padding:8px 10px; margin-top:6px; }
+  .sug .c b { font-size:14px; } .sug .c .t { color:var(--gris); font-size:12px; margin-top:2px; }
+  .tag { display:inline-block; font-size:11px; font-weight:700; padding:2px 7px; border-radius:10px; margin-left:4px; }
+  .tag.si { background:var(--verde2); color:var(--verde); } .tag.rev { background:var(--ambar2); color:var(--ambar); } .tag.rol { background:#eef; color:var(--azul); }
+  .repBox { width:100%; background:var(--verde2); border-radius:10px; padding:10px; margin-top:6px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .repBox button { border:0; border-radius:8px; padding:10px 12px; font-weight:600; cursor:pointer; }
+  .repBox .ya { background:var(--verde); color:#fff; } .repBox .otra { background:#fff; color:var(--verde); border:1px solid var(--verde); }
+  .repBox select { width:auto; padding:8px; border:1px solid var(--borde); border-radius:8px; font-size:16px; }
+  .repBox .x { background:none; color:var(--gris); }
+  .manual { color:var(--ambar); font-weight:600; }
+  .bProg { border:1px solid var(--verde); background:#fff; color:var(--verde); border-radius:8px; padding:9px 10px; font-weight:700; cursor:pointer; white-space:nowrap; }
+  .bProg:disabled { opacity:.45; cursor:default; }
+  .acc { display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
+  .bNA { border:1px solid var(--rojo); background:#fff; color:var(--rojo); border-radius:8px; padding:9px 10px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .noasis { color:var(--rojo); font-weight:700; text-align:right; }
+  .noasis small { display:block; color:var(--gris); font-weight:400; }
+  .bLote { width:100%; border:0; background:var(--verde); color:#fff; border-radius:10px; padding:12px; font-weight:700; margin:8px 0; cursor:pointer; }
+  .okmsg { background:var(--verde2); color:var(--verde); border-radius:10px; padding:10px; font-weight:600; margin:8px 0; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Programación ATC</h1>
+  <p id="sub">Antioquia Trópical Club</p>
+</header>
+<main>
 
-const CFG = {
-  HOJA_CONF: 'Confirmaciones',
-  HOJA_CONFIG: 'Config',
-  HOJA_PLANTA: 'Planta de personal',
-  HOJA_SAL: 'Salidas',
-  HOJA_LID: 'Líderes',
-  BOSQUEJO_DEFECTO: 'Programación tentativa noviembre',
-  GRILLA_DEFECTO: 'Programación – Noviembre 2026',
-  PLAZO_DEFECTO: 60,
-  TZ: 'America/Bogota',
-  FMT: 'yyyy-MM-dd HH:mm:ss'
-};
+<!-- ═════════ PERSONAL ═════════ -->
+<section id="vPersonal" class="hidden">
+  <div id="vLista">
+    <div id="dias" class="dias"></div>
+    <h2 id="titDia" class="titdia"></h2>
+    <div id="areas" class="areas"></div>
+    <input id="q" type="text" autocomplete="off" placeholder="Busca tu nombre en esta área">
+    <div id="lista"></div>
+  </div>
+  <div id="tar"></div>
+</section>
 
-const COLS = ['ID', 'Fecha operación', 'Persona (bosquejo)', 'Nombre en Planta', 'Área', 'Punto / montaje',
-  'Hora programada', 'Observación', 'Tipo', 'Estado', 'Hora de respuesta', 'Publicado a las', 'Vence a las', 'Nota', 'Clave',
-  'Salida programada'];
-const C = {}; COLS.forEach((n, i) => C[n] = i);
+<!-- ═════════ ADMIN ═════════ -->
+<section id="vAdmin" class="hidden">
+  <div id="login" class="card">
+    <label class="muted" for="clave">Clave del tablero</label>
+    <input id="clave" type="password" autocomplete="current-password">
+    <div style="margin-top:10px"><button class="btn sec" id="entrar">Entrar</button></div>
+    <p id="loginErr" class="muted"></p>
+  </div>
+  <div id="tab" class="hidden">
+    <div class="tabs"><button id="tConf" class="act">Confirmaciones</button><button id="tSal">Salidas</button></div>
+    <div id="panSal" class="hidden"></div>
+    <div id="panConf">
+    <select id="fecha"></select>
+    <div id="tiempo" class="muted" style="margin-top:8px"></div>
+    <div id="reinicio"></div>
+    <div id="kpis" class="kpis"></div>
+    <div id="barra"></div>
+    <div id="alertas"></div>
+    <div id="fArea" class="filtros"></div>
+    <div id="fEst" class="filtros"></div>
+    <div id="grupos"></div>
+    <p class="muted" style="margin-top:16px">Se actualiza solo cada 30 segundos. Los reemplazos se hacen en el bosquejo o la grilla y se publican desde el menú Programación del archivo.</p>
+    </div>
+  </div>
+</section>
 
-const EST = {
-  PEND: 'Pendiente', OK: 'Confirmó', NO: 'No puede', VENC: 'No confirmó',
-  REEMP: 'Reemplazado', NA: 'No aplica – vinculado'
-};
+<!-- ═════════ LÍDERES ═════════ -->
+<section id="vLider" class="hidden">
+  <div id="loginL" class="card">
+    <label class="muted" for="nomL">Tu nombre</label>
+    <select id="nomL"><option value="">Cargando…</option></select>
+    <label class="muted" for="claveL" style="display:block;margin-top:10px">Tu clave</label>
+    <input id="claveL" type="password" autocomplete="current-password">
+    <div style="margin-top:10px"><button class="btn sec" id="entrarL">Entrar</button></div>
+    <p id="loginErrL" class="muted"></p>
+  </div>
+  <div id="panLider" class="hidden"></div>
+</section>
 
-const MESES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8,
-  septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
-const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const NOMBRE_MES = ['', 'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
-  'septiembre', 'octubre', 'noviembre', 'diciembre'];
-/** Pestañas del personal, en este orden. */
-const NO_ASISTIO = 'No asistió';
-const AREAS = ['Mesa y Bar', 'Hotel', 'Cocina', 'Mantenimiento'];
-/**
- * La grilla del mes manda (decisión de Manuel, 23/11): quién trabaja y a qué hora sale de la grilla, en todas las áreas.
- * Del bosquejo solo se toma el punto o montaje y la observación de cada persona.
- */
-const AREAS_GRILLA = ['Mesa y Bar', 'Cocina', 'Hotel', 'Mantenimiento'];
-const STOP = new Set(['de', 'del', 'la', 'las', 'los', 'y']);
+<section id="vPort" class="hidden">
+  <div id="loginP" class="card">
+    <label class="muted" for="claveP">Clave de portería</label>
+    <input id="claveP" type="password" autocomplete="current-password">
+    <div style="margin-top:10px"><button class="btn sec" id="entrarP">Entrar</button></div>
+    <p id="loginErrP" class="muted"></p>
+  </div>
+  <div id="panPort" class="hidden"></div>
+</section>
 
-/* ───────────────────────── Menú del archivo ───────────────────────── */
-
-function onOpen() {
-  SpreadsheetApp.getUi().createMenu('Programación')
-    .addItem('Publicar / actualizar un día para confirmar', 'menuPublicar')
-    .addItem('Ver enlaces del aplicativo', 'menuEnlaces')
-    .addSeparator()
-    .addItem('Poner o cambiar la clave del tablero', 'menuClave')
-    .addItem('Poner o cambiar la clave de un líder', 'menuClaveLider')
-    .addItem('Poner o cambiar la clave de portería', 'menuClavePorteria')
-    .addToUi();
-}
-
-function menuPublicar() {
-  const ui = SpreadsheetApp.getUi();
-  const def = Utilities.formatDate(new Date(Date.now() + 86400000), CFG.TZ, 'dd/MM/yyyy');
-  const r = ui.prompt('Publicar para confirmar',
-    'Fecha de operación (dd/mm/aaaa).\nDeja vacío para mañana: ' + def +
-    '\n\nQuién trabaja y a qué hora sale de la grilla; el punto o montaje, del bosquejo.' +
-    '\n\nSi el día ya estaba publicado, solo se publican las personas nuevas (con su propia hora de plazo) ' +
-    'y quien ya no está en el bosquejo queda como «Reemplazado».', ui.ButtonSet.OK_CANCEL);
-  if (r.getSelectedButton() !== ui.Button.OK) return;
-  const txt = r.getResponseText().trim() || def;
-  const m = txt.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (!m) { ui.alert('Fecha no válida: ' + txt); return; }
+</main>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbxxIKv5_wuNnR2BymOE_v9LchS4NtAndwXOb1_6TYBLpNfqJ4_PeJs-FjsGgbtKXhJL/exec';
+const VISTA = (v => v === 'admin' || v === 'lider' || v === 'porteria' ? v : 'personal')(new URLSearchParams(location.search).get('vista'));
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const run = async (fn, ...args) => {
+  let r;
   try {
-    ui.alert('Resultado', publicar_(+m[1], +m[2], +m[3]), ui.ButtonSet.OK);
-  } catch (e) {
-    ui.alert('No se pudo publicar', String(e.message || e), ui.ButtonSet.OK);
-  }
+    r = await fetch(API, { method: 'POST', credentials: 'omit', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args }) });
+  } catch (e) { throw new Error('Sin conexión. Revisa el internet e intenta de nuevo.'); }
+  const j = await r.json().catch(() => ({ ok: false, error: 'Respuesta inválida del servidor.' }));
+  if (!j.ok) throw new Error(j.error);
+  return j.data;
+};
+const cap = s => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
+const mmss = ms => { ms = Math.max(0, ms); const m = Math.floor(ms/60000), s = Math.floor(ms%60000/1000); return m + ':' + String(s).padStart(2,'0'); };
+
+/* ───── Personal ───── */
+let tReloj = null, offset = 0, datos = null;
+const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
+function initPersonal() {
+  $('vPersonal').classList.remove('hidden');
+  $('q').addEventListener('input', pintarLista);
+  cargarLista('');
 }
-
-function menuEnlaces() {
-  const ui = SpreadsheetApp.getUi();
-  const url = 'https://antioquiatropical.github.io/atc-programacion-/';
-  ui.alert('Enlaces',
-    'Personal (para el grupo de WhatsApp):\n' + url +
-    '\n\nLíderes – reporte de salidas (cada uno con su clave):\n' + url + '?vista=lider' +
-    '\n\nTu tablero (pide la clave):\n' + url + '?vista=admin', ui.ButtonSet.OK);
+async function cargarLista(fecha) {
+  $('lista').innerHTML = '<p class="muted">Cargando programación…</p>';
+  try { datos = await run('listado', fecha); pintarDias(); pintarLista(); }
+  catch (e) { $('lista').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; }
 }
-
-function menuClave() {
-  const ui = SpreadsheetApp.getUi();
-  const r = ui.prompt('Clave del tablero', 'Escribe la clave nueva (mínimo 6 caracteres).\n' +
-    'No se guarda en el archivo ni en Drive: queda cifrada en las propiedades del script.', ui.ButtonSet.OK_CANCEL);
-  if (r.getSelectedButton() !== ui.Button.OK) return;
-  const clave = r.getResponseText().trim();
-  if (clave.length < 6) { ui.alert('La clave debe tener al menos 6 caracteres.'); return; }
-  PropertiesService.getScriptProperties().setProperty('CLAVE_ADMIN_SHA256', sha_(clave));
-  ui.alert('Clave guardada.');
+function pintarDias() {
+  $('dias').innerHTML = datos.fechas.length > 1
+    ? datos.fechas.map(f => `<button data-k="${esc(f.k)}" class="${f.k === datos.fecha ? 'act' : ''}">${esc(cap(f.t))}</button>`).join('') : '';
+  $('dias').querySelectorAll('button').forEach(b => b.onclick = () => cargarLista(b.dataset.k));
+  $('titDia').textContent = datos.fecha ? cap(datos.fechaTxt) : '';
 }
-
-function menuClavePorteria() {
-  const ui = SpreadsheetApp.getUi();
-  const r = ui.prompt('Clave de portería', 'Escribe la clave de portería (mínimo 4 caracteres).\n' +
-    'Portería solo ve nombre y hora de salida. No se guarda en el archivo: queda cifrada en las propiedades del script.', ui.ButtonSet.OK_CANCEL);
-  if (r.getSelectedButton() !== ui.Button.OK) return;
-  const clave = r.getResponseText().trim();
-  if (clave.length < 4) { ui.alert('La clave debe tener al menos 4 caracteres.'); return; }
-  PropertiesService.getScriptProperties().setProperty('CLAVE_PORTERIA_SHA256', sha_(clave));
-  ui.alert('Clave de portería guardada.');
-}
-
-function menuClaveLider() {
-  const ui = SpreadsheetApp.getUi();
-  const lid = leerLideres_();
-  if (!lid.length) { ui.alert('La pestaña «Líderes» no tiene a nadie.'); return; }
-  const r1 = ui.prompt('Clave de un líder', 'Escribe el número del líder:\n\n' +
-    lid.map((l, i) => (i + 1) + '. ' + l.nombre + ' – ' + l.areas.join(', ') + (l.tieneClave ? ' (ya tiene clave)' : '')).join('\n'),
-    ui.ButtonSet.OK_CANCEL);
-  if (r1.getSelectedButton() !== ui.Button.OK) return;
-  const l = lid[Number(r1.getResponseText().trim()) - 1];
-  if (!l) { ui.alert('Número no válido.'); return; }
-  const r2 = ui.prompt('Clave de ' + l.nombre, 'Escribe la clave nueva (mínimo 6 caracteres).\n' +
-    'Entrégasela en persona. No se guarda en el archivo ni en Drive.', ui.ButtonSet.OK_CANCEL);
-  if (r2.getSelectedButton() !== ui.Button.OK) return;
-  const clave = r2.getResponseText().trim();
-  if (clave.length < 6) { ui.alert('La clave debe tener al menos 6 caracteres.'); return; }
-  PropertiesService.getScriptProperties().setProperty(propLider_(l.nombre), sha_(clave));
-  ui.alert('Clave de ' + l.nombre + ' guardada.');
-}
-
-/* ───────────────────────── Publicación ───────────────────────── */
-
-function publicar_(d, m, y) {
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    const planta = leerPlanta_();
-    const avisos = [];
-    let bos = leerBosquejo_(d, m, planta, y);
-    if (!bos) { avisos.push('No encontré el día ' + d + ' de ' + NOMBRE_MES[m] + ' en el bosquejo: Mesa y Bar sale sin punto ni montaje.'); bos = { personas: {}, orden: [], vacios: [] }; }
-    const g = leerGrilla_(d, m, planta, y);
-    if (g.aviso) throw new Error(g.aviso);
-    const dia = combinar_(bos, g.personas, planta);
-    if (dia.soloBosquejo.length) avisos.push('Están en el bosquejo pero no tienen hora en la grilla (no se publicaron): ' + dia.soloBosquejo.join(', '));
-    if (!dia.orden.length) throw new Error('No hay a nadie con hora el ' + d + ' de ' + NOMBRE_MES[m] + ' en la grilla «' + g.nombre + '».');
-    const fechaKey = y + '-' + pad_(m) + '-' + pad_(d);
-    const sh = hojaConf_();
-    const filas = leerFilas_(sh).filter(f => f.v[C['Fecha operación']] === fechaKey);
-    const activas = filas.filter(f => f.v[C['Estado']] !== EST.REEMP);
-    const ahora = new Date();
-    const plazo = Number(getConfig_('Plazo de confirmación (minutos)')) || CFG.PLAZO_DEFECTO;
-    const vence = new Date(ahora.getTime() + plazo * 60000);
-    const vistos = new Set();
-    let seq = filas.length;
-    const nuevas = [];
-    const res = { nuevosTemp: [], nuevosVinc: 0, actualizados: 0, reemplazados: [], sinCruce: [], restaurados: [] };
-
-    dia.orden.forEach(clave => {
-      const p = dia.personas[clave];
-      const datos = {
-        persona: p.persona, planta: p.planta, area: p.area,
-        punto: unicos_(p.puntos).join(' · '),
-        hora: unicos_(p.horas).join(' · ') || 'Por confirmar',
-        salida: p.salida || '',
-        obs: unicos_(p.obs).join(' | '),
-        nota: unicos_(p.nota).join(' | ')
-      };
-      if (!p.tipo) res.sinCruce.push(p.persona);
-      let ex = activas.find(f => f.v[C['Clave']] === clave);
-      if (!ex) {
-        // ¿Volvió a la programación? Se recupera su fila y el estado que tenía antes de quedar «Reemplazado».
-        const vuelta = filas.filter(f => f.v[C['Estado']] === EST.REEMP && f.v[C['Clave']] === clave).pop();
-        if (vuelta) {
-          const nota0 = vuelta.v[C['Nota']] || '';
-          const mm = nota0.match(/\[antes: ([^\]]+)\]/);
-          let antes = mm ? mm[1] : '';
-          if (!antes) antes = vuelta.v[C['Tipo']] && !/temporal|sin cruce/i.test(vuelta.v[C['Tipo']]) ? EST.NA : EST.VENC;
-          sh.getRange(vuelta.fila, C['Estado'] + 1).setValue(antes);
-          vuelta.v[C['Estado']] = antes;
-          const limpia = nota0.replace(/ ?\|? ?Ya no está en (el bosquejo|la programación)[^|]*/g, '').trim();
-          sh.getRange(vuelta.fila, C['Nota'] + 1).setValue(limpia);
-          vuelta.v[C['Nota']] = limpia;
-          res.restaurados.push(datos.persona + ' (' + antes + ')');
-          ex = vuelta;
-        }
-      }
-      if (ex) {
-        vistos.add(ex.fila);
-        const cambios = [['Punto / montaje', datos.punto], ['Hora programada', datos.hora], ['Salida programada', datos.salida],
-          ['Observación', datos.obs], ['Nota', datos.nota], ['Área', datos.area]];
-        let cambio = false;
-        cambios.forEach(([col, val]) => {
-          if (ex.v[C[col]] !== val) { sh.getRange(ex.fila, C[col] + 1).setValue(val); cambio = true; }
-        });
-        if (cambio) res.actualizados++;
-        return;
-      }
-      // Confirma: temporal, o nombre sin cruce / ambiguo (decisión de Manuel, 23/11: confirma + alerta)
-      const confirma = !p.tipo || /temporal/i.test(p.tipo);
-      const fila = new Array(COLS.length).fill('');
-      seq++;
-      fila[C['ID']] = fechaKey + '-' + String(seq).padStart(3, '0');
-      fila[C['Fecha operación']] = fechaKey;
-      fila[C['Persona (bosquejo)']] = datos.persona;
-      fila[C['Nombre en Planta']] = datos.planta;
-      fila[C['Área']] = datos.area;
-      fila[C['Punto / montaje']] = datos.punto;
-      fila[C['Hora programada']] = datos.hora;
-      fila[C['Observación']] = datos.obs;
-      fila[C['Tipo']] = p.tipo || 'Sin cruce (se trata como temporal)';
-      fila[C['Estado']] = confirma ? EST.PEND : EST.NA;
-      fila[C['Publicado a las']] = fmt_(ahora);
-      fila[C['Vence a las']] = confirma ? fmt_(vence) : '';
-      fila[C['Nota']] = datos.nota;
-      fila[C['Clave']] = clave;
-      fila[C['Salida programada']] = datos.salida;
-      nuevas.push(fila);
-      if (confirma) res.nuevosTemp.push(datos.persona); else res.nuevosVinc++;
-    });
-
-    activas.forEach(f => {
-      if (vistos.has(f.fila)) return;
-      sh.getRange(f.fila, C['Estado'] + 1).setValue(EST.REEMP);
-      const nota = f.v[C['Nota']];
-      sh.getRange(f.fila, C['Nota'] + 1).setValue((nota ? nota + ' | ' : '') + 'Ya no está en la programación (' + fmt_(ahora) + ') [antes: ' + f.v[C['Estado']] + ']');
-      res.reemplazados.push(f.v[C['Persona (bosquejo)']]);
-    });
-
-    if (nuevas.length) sh.getRange(sh.getLastRow() + 1, 1, nuevas.length, COLS.length).setValues(nuevas);
-    setConfig_('Última fecha publicada', fechaKey);
-    asegurarReloj_();
-
-    const primera = filas.length === 0;
-    const porArea = AREAS.map(a => a + ': ' + dia.orden.filter(k => dia.personas[k].area === a).length).join(' · ');
-    const lineas = [
-      (primera ? 'Publicado ' : 'Actualizado ') + fechaLarga_(fechaKey) + '.',
-      porArea,
-      '',
-      'Temporales publicados con reloj de ' + plazo + ' min: ' + res.nuevosTemp.length +
-        (res.nuevosTemp.length ? ' (vence a las ' + Utilities.formatDate(vence, CFG.TZ, 'h:mm a') + ')' : ''),
-      'Vinculados publicados (sin confirmar): ' + res.nuevosVinc
-    ];
-    if (!primera) {
-      if (res.nuevosTemp.length) lineas.push('Nuevos: ' + res.nuevosTemp.join(', '));
-      lineas.push('Con cambios de punto u hora: ' + res.actualizados);
-      lineas.push('Reemplazados: ' + (res.reemplazados.length ? res.reemplazados.join(', ') : 'ninguno'));
-      if (res.restaurados.length) lineas.push('Volvieron a la programación (conservan su estado): ' + res.restaurados.join(', '));
-    }
-    if (res.sinCruce.length) lineas.push('', 'OJO, sin cruce con Planta (se publicaron como temporales): ' + unicos_(res.sinCruce).join(', '));
-    if (dia.vacios.length) lineas.push('', 'Cupos sin nombre en el bosquejo: ' + dia.vacios.length);
-    if (avisos.length) lineas.push('', avisos.join('\n'));
-    return lineas.join('\n');
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-/* ───────────────────────── Lectura del bosquejo ───────────────────────── */
-
-/**
- * Cambio de mes automático: busca primero la pestaña con el nombre del mes que se publica
- * («Programación tentativa diciembre», «Programación – Diciembre 2026»). Si no existe, usa la de Config.
- */
-function pestanaMes_(tipo, m, y) {
-  const ss = SpreadsheetApp.getActive();
-  const mes = NOMBRE_MES[m], Mes = mes.charAt(0).toUpperCase() + mes.slice(1);
-  const candidatos = tipo === 'grilla'
-    ? ['Programación – ' + Mes + ' ' + y, 'Programación - ' + Mes + ' ' + y]
-    : ['Programación tentativa ' + mes, 'Programación tentativa ' + Mes];
-  for (const n of candidatos) { const sh = ss.getSheetByName(n); if (sh) return { sh, nombre: n }; }
-  const conf = getConfig_(tipo === 'grilla' ? 'Pestaña de la grilla' : 'Pestaña del bosquejo') ||
-    (tipo === 'grilla' ? CFG.GRILLA_DEFECTO : CFG.BOSQUEJO_DEFECTO);
-  return { sh: ss.getSheetByName(conf), nombre: conf, esperado: candidatos[0] };
-}
-
-function leerBosquejo_(d, m, planta, y) {
-  const pm = pestanaMes_('bosquejo', m, y || new Date().getFullYear());
-  const sh = pm.sh, nombre = pm.nombre;
-  if (!sh) throw new Error('No encuentro la pestaña del bosquejo «' + (pm.esperado || nombre) + '».');
-  const ult = sh.getLastRow();
-  if (ult < 1) return null;
-  const vals = sh.getRange(1, 1, ult, 3).getDisplayValues();
-  const reDia = /^(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\s+(\d{1,2})\s+de\s+([a-z]+)/;
-  let ini = -1, fin = vals.length;
-  for (let i = 0; i < vals.length; i++) {
-    const mm = sinTildes_(vals[i][0]).trim().match(reDia);
-    if (!mm) continue;
-    if (ini >= 0) { fin = i; break; }
-    if (+mm[2] === d && MESES[mm[3]] === m) ini = i;
-  }
-  if (ini < 0) return null;
-  return parsearDia_(vals.slice(ini + 1, fin), planta);
-}
-
-/** Convierte las filas de un día del bosquejo en personas. Separada para poder probarla. */
-function parsearDia_(filas, planta) {
-  let seccion = '', montaje = '';
-  const personas = {}, orden = [], vacios = [];
-  filas.forEach(row => {
-    const a = String(row[0] || '').trim(), b = String(row[1] || '').trim(), c = String(row[2] || '').trim();
-    if (!a && !b && !c) return;
-    if (/^montaje\b/i.test(a)) { montaje = a.split(' · ').slice(0, 2).join(' · '); return; }
-    if (!a) { vacios.push({ punto: montaje || seccion, hora: b, obs: c }); return; }
-    if (esNota_(a)) return;
-    const x = cruzar_(a, planta);
-    const h = normHora_(b);
-    if (!x.unico && !c && !h.ok) { seccion = a; montaje = ''; return; } // título de sección
-    const area = (!montaje && /^hotel$/i.test(sinTildes_(seccion).trim())) ? 'Hotel' : 'Mesa y Bar';
-    const clave = x.unico ? 'P:' + x.nombre : claveNombre_(a);
-    if (!personas[clave]) {
-      personas[clave] = { persona: a.replace(/[,;.]+$/, '').trim(), planta: x.unico ? x.nombre : '', tipo: x.unico ? x.tipo : '',
-        area, puntos: [], horas: [], obs: [], nota: [] };
-      orden.push(clave);
-    }
-    const p = personas[clave];
-    p.puntos.push(montaje || seccion || 'Sin sección');
-    if (h.ok) p.horas.push(h.txt);
-    else if (b) p.nota.push('Hora no válida en el bosquejo: «' + b + '»');
-    if (c) p.obs.push(c);
-    if (!x.unico) p.nota.push(x.motivo);
+let areaSel = '';
+try { areaSel = localStorage.getItem('atcArea') || ''; } catch (e) {}
+function pintarAreas() {
+  const cuenta = a => datos.grupos.filter(g => g.area === a).reduce((n, g) => n + g.personas.length, 0);
+  const visibles = datos.areas.filter(a => cuenta(a) > 0);   // solo áreas con gente programada ese día
+  if (visibles.indexOf(areaSel) < 0) areaSel = visibles[0] || '';
+  $('areas').innerHTML = visibles.map(a => `<button data-a="${esc(a)}" class="${a === areaSel ? 'act' : ''}">${esc(a)}<small>${cuenta(a)} ${cuenta(a) === 1 ? "programado" : "programados"}</small></button>`).join('');
+  $('areas').querySelectorAll('button').forEach(b => b.onclick = () => {
+    areaSel = b.dataset.a; try { localStorage.setItem('atcArea', areaSel); } catch (e) {}
+    $('q').value = ''; pintarLista();
   });
-  return { personas, orden, vacios };
 }
-
-/**
- * Lee de la grilla del mes la hora de entrada del día d para Cocina, Hotel y Mantenimiento.
- * Encabezados: fila con «Persona» en B; la fila de arriba trae el día («mar 24») sobre la columna «Entrada».
- * Columna «Nombre en la planta» = nombre de la Planta (cruza con Horas reales). Columna C = vinculación.
- */
-function leerGrilla_(d, m, planta, y) {
-  const pm = pestanaMes_('grilla', m, y || new Date().getFullYear());
-  const sh = pm.sh, nombre = pm.nombre;
-  if (!sh) return { personas: [], nombre, aviso: 'No encontré la grilla «' + (pm.esperado || nombre) + '». Créala con ese nombre.' };
-  const mesHoja = Object.keys(MESES).find(k => sinTildes_(nombre).indexOf(k) >= 0);
-  if (mesHoja && MESES[mesHoja] !== m) return { personas: [], nombre, aviso: 'No encontré la grilla de ' + NOMBRE_MES[m] + ' («' + (pm.esperado || nombre) + '»). Créala con ese nombre.' };
-  const r = parsearGrilla_(sh.getDataRange().getDisplayValues(), d, planta, nombre);
-  r.nombre = nombre;
-  return r;
+function pintarLista() {
+  if (!datos || !datos.fecha) { $('areas').innerHTML = ''; $('lista').innerHTML = '<p class="muted">Todavía no hay programación publicada.</p>'; return; }
+  pintarAreas();
+  const q = norm($('q').value);
+  const pasa = n => !q.length || q.every(x => norm(n).some(y => y.indexOf(x) === 0));
+  const html = datos.grupos.filter(g => g.area === areaSel).map(g => {
+    const ps = g.personas.filter(p => pasa(p.nombre));
+    if (!ps.length) return '';
+    return `<div class="lgrupo"><h3>${esc(g.titulo)}</h3>` +
+      ps.map(p => `<button class="lper" data-id="${esc(p.id)}"><span class="h">${esc(p.hora)}</span><span>${esc(p.nombre)}</span></button>`).join('') + '</div>';
+  }).join('');
+  const vacio = 'No encontré ese nombre en ' + areaSel + '. Revisa la pestaña de tu área o pregunta a tu líder.';
+  $('lista').innerHTML = html || '<p class="muted">' + esc(vacio) + '</p>';
+  $('lista').querySelectorAll('.lper').forEach(b => b.onclick = () => abrir(b.dataset.id));
 }
-
-function parsearGrilla_(v, d, planta, nombre) {
-  const hdr = v.findIndex(r => String(r[1]).trim() === 'Persona');
-  if (hdr < 1) return { personas: [], aviso: 'La grilla no tiene la fila de encabezado «Persona».' };
-  let col = -1;
-  for (let j = 0; j < v[hdr].length; j++) {
-    const mm = String(v[hdr - 1][j]).trim().match(/(\d{1,2})$/);
-    if (mm && +mm[1] === d && /^entrada$/i.test(String(v[hdr][j]).trim())) { col = j; break; }
+async function abrir(id) {
+  $('vLista').classList.add('hidden');
+  $('tar').innerHTML = '<p class="muted">Cargando…</p>';
+  window.scrollTo(0, 0);
+  try { pintar(await run('tarjeta', id)); } catch (e) { $('tar').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; }
+}
+function volver() {
+  clearInterval(tReloj);
+  $('tar').innerHTML = '';
+  $('vLista').classList.remove('hidden');
+}
+function pintar(t) {
+  clearInterval(tReloj);
+  offset = t.ahoraMs - Date.now();
+  let h = `<button class="volver" id="bVolver">← Volver al listado</button><div class="card">
+    <div class="dato"><b>Nombre</b><span>${esc(t.nombre)}</span></div>
+    <div class="dato"><b>Fecha</b><span>${esc(cap(t.fecha))}</span></div>
+    <div class="dato"><b>Punto / montaje</b><span>${esc(t.punto)}</span></div>
+    <div class="dato"><b>Hora de ingreso</b><span>${esc(t.hora)}</span></div>`;
+  if (!t.confirma) {
+    h += `<div class="aviso a-gris">Debes estar en el club a esta hora. No necesitas confirmar.</div>`;
+  } else if (t.estado === 'Pendiente') {
+    h += `<div class="reloj" id="reloj">--:--</div>
+      <p class="muted" style="text-align:center;margin:0">Tienes hasta las ${esc(t.venceHora)} para responder</p>
+      <div class="fila2"><button class="btn ok" id="bOk">Confirmo</button><button class="btn no" id="bNo">No puedo</button></div>`;
+  } else if (t.estado === 'Confirmó') {
+    h += `<div class="aviso a-ok">Confirmaste. Te esperamos a las ${esc(t.hora)}.</div>`;
+  } else if (t.estado === 'No puede') {
+    h += `<div class="aviso a-no">Respondiste que no puedes. Gracias por avisar a tiempo.</div>`;
+  } else if (t.estado === 'No confirmó') {
+    h += `<div class="aviso a-amb">El plazo para confirmar venció. Comunícate con tu líder.</div>`;
+  } else {
+    h += `<div class="aviso a-gris">${esc(t.estado)}</div>`;
   }
-  if (col < 0) return { personas: [], aviso: 'No encontré la columna del día ' + d + ' en la grilla «' + nombre + '».' };
-  const cBM = v[hdr].findIndex(x => /^nombre en la planta/i.test(String(x).trim()));
-  const personas = [];
-  for (let i = hdr + 1; i < v.length; i++) {
-    const r = v[i];
-    const etiqueta = String(r[0] || '').trim();
-    const persona = String(r[1] || '').trim();
-    const hora = String(r[col] || '').trim();
-    const salidaG = /^salida$/i.test(String(v[hdr][col + 1] || '').trim()) ? String(r[col + 1] || '').trim() : '';
-    if (!etiqueta || !persona || !hora) continue;
-    // Secciones propias de la grilla («Áreas comunes», «Otra», «Sin área») van a la pestaña Mesa y Bar.
-    const areaPropia = AREAS_GRILLA.find(a => sinTildes_(a) === sinTildes_(etiqueta));
-    const area = areaPropia || 'Mesa y Bar';
-    const ref = cBM >= 0 && String(r[cBM]).trim() ? String(r[cBM]).trim() : persona;
-    const x = cruzar_(ref, planta);
-    personas.push({ persona, area, areaPropia: !!areaPropia, etiqueta, hora, salida: salidaG, tipoGrilla: String(r[2] || '').trim(),
-      planta: x.unico ? x.nombre : ref, tipoPlanta: x.unico ? x.tipo : '', unico: x.unico, motivo: x.motivo });
-  }
-  return { personas, aviso: '' };
-}
-
-/**
- * Combina grilla (manda: quién y a qué hora) con bosquejo (punto o montaje y observación).
- * Quien está en el bosquejo sin hora en la grilla no se publica (sale en el resumen).
- */
-function areaDePunto_(b) {
-  if (!b) return '';
-  for (const pt of b.puntos || []) {
-    const m = sinTildes_(String(pt)).trim().match(/^(hotel|cocina|mantenimiento)\b/i);
-    if (m) return AREAS.find(a => sinTildes_(a).toLowerCase() === m[1].toLowerCase()) || '';
-  }
-  return '';
-}
-
-function combinar_(bos, lista, planta) {
-  const personas = {}, orden = [];
-  const enGrilla = {};
-  lista.forEach(g => { enGrilla[g.unico ? 'P:' + g.planta : claveNombre_(g.planta)] = g; });
-  const agregar = (clave, g, b) => {
-    const h = normHora_(g.hora);
-    personas[clave] = {
-      persona: b ? b.persona : g.persona, planta: g.planta,
-      tipo: g.tipoGrilla || g.tipoPlanta || (b ? b.tipo : ''),
-      // Área: si el bosquejo la pone como punto propio («Hotel …», «Cocina …», «Mantenimiento …»), esa;
-      // si no, la del bosquejo (montajes y puntos de Mesa y Bar); si no está en el bosquejo, la de la grilla.
-      area: areaDePunto_(b) || (b ? b.area : g.area),
-      puntos: b ? b.puntos.slice() : [g.etiqueta || g.area],
-      horas: h.ok ? [h.txt] : [],
-      salida: normHora_(g.salida).ok ? normHora_(g.salida).txt : '',
-      obs: b ? b.obs.slice() : [],
-      nota: h.ok ? [] : ['Hora no válida en la grilla: «' + g.hora + '»']
+  h += `<p class="muted" style="margin-top:12px">Solo puedes responder una vez. Si algo cambia después, avisa a tu líder.</p></div>`;
+  $('tar').innerHTML = h;
+  $('bVolver').onclick = volver;
+  if (t.confirma && t.estado === 'Pendiente') {
+    const tick = () => {
+      const quedan = t.venceMs - (Date.now() + offset);
+      if ($('reloj')) $('reloj').textContent = mmss(quedan);
+      if (quedan <= 0) { clearInterval(tReloj); abrir(t.id); }
     };
-    orden.push(clave);
-  };
-  bos.orden.forEach(k => { if (enGrilla[k]) agregar(k, enGrilla[k], bos.personas[k]); });
-  lista.forEach(g => { const k = g.unico ? 'P:' + g.planta : claveNombre_(g.planta); if (!personas[k]) agregar(k, g, null); });
-  const soloBosquejo = bos.orden.filter(k => !enGrilla[k])
-    .map(k => bos.personas[k]).filter(b => !/confianza|practicante/i.test(b.tipo)).map(b => b.persona);
-  return { personas, orden, vacios: bos.vacios, soloBosquejo };
+    tick(); tReloj = setInterval(tick, 1000);
+    $('bOk').onclick = () => responder(t, 'Confirmo');
+    $('bNo').onclick = () => { if (confirm('¿Seguro que NO puedes asistir?')) responder(t, 'No puedo'); };
+  }
+}
+async function responder(t, r) {
+  $('bOk').disabled = $('bNo').disabled = true;
+  try { pintar(await run('responder', t.id, r)); }
+  catch (e) { alert(e.message); $('bOk').disabled = $('bNo').disabled = false; }
 }
 
-/** (Ya no se usa: antes el bosquejo mandaba en Mesa y Bar.) */
-function unirGrilla_(dia, lista) {
-  lista.forEach(g => {
-    const clave = g.unico ? 'P:' + g.planta : claveNombre_(g.planta);
-    const h = normHora_(g.hora);
-    const horaTxt = h.ok ? h.txt : '';
-    if (dia.personas[clave]) {
-      const p = dia.personas[clave];
-      p.puntos.push(g.area);
-      if (horaTxt && p.horas.length && p.horas.indexOf(horaTxt) < 0) p.nota.push('Hora distinta en bosquejo (' + p.horas.join(' / ') + ') y grilla (' + horaTxt + ')');
-      if (horaTxt) p.horas.push(horaTxt);
-      if (!p.tipo && (g.tipoGrilla || g.tipoPlanta)) { p.tipo = g.tipoGrilla || g.tipoPlanta; p.planta = p.planta || g.planta; }
-      return;
-    }
-    dia.personas[clave] = {
-      persona: g.persona, planta: g.planta,
-      tipo: g.tipoGrilla || g.tipoPlanta,
-      area: g.area, puntos: [g.area], horas: horaTxt ? [horaTxt] : [], obs: [],
-      nota: h.ok ? [] : ['Hora no válida en la grilla: «' + g.hora + '»']
+/* ───── Admin ───── */
+let clave = '', fechaSel = '', tAuto = null, tCuenta = null;
+const CLS = { 'Confirmó':'ok', 'No puede':'no', 'Pendiente':'pend', 'No confirmó':'venc', 'No aplica – vinculado':'na', 'Reemplazado':'reemp' };
+const ORDEN = { 'No puede':0, 'No confirmó':1, 'Pendiente':2, 'Confirmó':3, 'No aplica – vinculado':4, 'Reemplazado':5 };
+/* ───── Salidas (compartido: tablero y líderes) ───── */
+let credSal = null, fechaSal = '', panelSal = null, tSal = null;
+async function cargarSalidas(fecha) {
+  try {
+    const d = await run('vistaSalidas', credSal, fecha || fechaSal);
+    pintarSalidas(d);
+    clearTimeout(tSal); tSal = setTimeout(function re() { if (panelSal.querySelector('.repBox') || (document.activeElement && document.activeElement.id === 'buscaSal')) { tSal = setTimeout(re, 60000); return; } cargarSalidas(); }, 60000);
+    return true;
+  } catch (e) { panelSal.innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; return false; }
+}
+let areaSalSel = null, ultimaSal = null;
+let buscaSal = '', soloPend = false;
+const normB = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function filtrarSal() {
+  if (!panelSal) return;
+  const q = normB(buscaSal).trim().split(/\s+/).filter(Boolean);
+  let vis = 0;
+  panelSal.querySelectorAll('.sal').forEach(r => {
+    const ok = q.every(w => r.dataset.q.indexOf(w) >= 0) && (!soloPend || r.dataset.p === '1');
+    r.style.display = ok ? '' : 'none'; if (ok) vis++;
+  });
+  panelSal.querySelectorAll('.lgrupo').forEach(g => { g.style.display = [...g.querySelectorAll('.sal')].some(r => r.style.display !== 'none') ? '' : 'none'; });
+  const m = panelSal.querySelector('#sinRes'); if (m) m.style.display = vis ? 'none' : '';
+}
+function pintarSalidas(d) {
+  ultimaSal = d;
+  fechaSal = d.fecha;
+  const conGente = ['Mesa y Bar', 'Hotel', 'Cocina', 'Mantenimiento'].filter(a => d.personas.some(p => p.area === a));
+  const propias = (d.propias || []).filter(a => conGente.indexOf(a) >= 0);
+  if (areaSalSel === null || (areaSalSel !== 'Todas' && conGente.indexOf(areaSalSel) < 0)) areaSalSel = propias.length === 1 ? propias[0] : 'Todas';
+  const lista = d.personas.filter(p => areaSalSel === 'Todas' || p.area === areaSalSel);
+  const total = lista.length, rep = lista.filter(p => p.salida).length;
+  let h = `<p class="muted" style="margin:0 0 8px">${esc(d.quien)}${(d.propias || []).length ? ' · tu área: ' + esc(d.propias.join(', ')) : ' · todas las áreas'}</p>`;
+  if (d.fechas.length > 1) h += '<div class="dias">' + d.fechas.map(f => `<button data-k="${esc(f.k)}" class="${f.k === d.fecha ? 'act' : ''}">${esc(cap(f.t))}</button>`).join('') + '</div>';
+  h += `<h2 class="titdia">${d.fecha ? 'Salidas · ' + esc(cap(d.fechaTxt)) : 'No hay días publicados'}</h2>`;
+  if (conGente.length > 1) h += '<div class="filtros fA">' + ['Todas'].concat(conGente).map(a =>
+    `<button data-a="${esc(a)}" class="${a === areaSalSel ? 'act' : ''}">${esc(a)}${propias.indexOf(a) >= 0 ? ' ★' : ''}</button>`).join('') + '</div>';
+  if (total) h += `<p class="muted">Reportadas: <b>${rep}</b> de ${total}</p>`;
+  if (total) h += `<div class="buscaBox" style="display:flex;gap:8px;align-items:center;margin:6px 0 10px"><input type="text" id="buscaSal" placeholder="🔎 Buscar persona o punto…" value="${esc(buscaSal)}" autocomplete="off" style="flex:1"><button id="bPend" class="${soloPend ? 'act' : ''}" style="border:1px solid var(--borde);background:${soloPend ? 'var(--verde)' : '#fff'};color:${soloPend ? '#fff' : 'inherit'};border-radius:20px;padding:10px 12px;white-space:nowrap;cursor:pointer">Sin reportar</button></div><p id="sinRes" class="muted" style="display:none">Nadie coincide con la búsqueda.</p>`;
+  if (d.mensaje) { h += `<div class="okmsg">${esc(d.mensaje)}</div>`; d.mensaje = ''; }
+  const lote = lista.filter(p => !p.salida && p.prog && p.progYa);
+  if (lote.length) h += `<button class="bLote" data-ids="${esc(lote.map(p => p.id).join(','))}">✓ Confirmar las salidas programadas que ya pasaron (${lote.length})</button>`;
+  const grupos = {}, orden = [];
+  lista.forEach(p => { const g = p.punto === p.area ? p.area : p.area + ' · ' + p.punto; if (!grupos[g]) { grupos[g] = []; orden.push(g); } grupos[g].push(p); });
+  h += orden.map(g => `<div class="lgrupo"><h3>${esc(g)}</h3>` + grupos[g].map(p => {
+    const der = p.salida === 'No asistió'
+      ? `<div class="noasis">No asistió<small>${esc(p.corregido ? 'corrigió ' + p.corregido : p.reporto)}</small>${d.puedeCorregir ? `<button class="bCor" data-id="${esc(p.id)}" data-n="${esc(p.persona)}" data-h="">Corregir</button>` : ''}</div>`
+      : p.salida
+      ? `<div class="salio">Salió ${esc(p.salida)}<small>${esc(p.corregido ? 'corrigió ' + p.corregido : p.reporto)}${p.manual ? ' · <span class="manual">hora a mano</span>' : ''}${p.confProg ? ' · programada' : ''}</small>${d.puedeCorregir ? `<button class="bCor" data-id="${esc(p.id)}" data-n="${esc(p.persona)}" data-h="${esc(p.salida)}">Corregir</button>` : ''}</div>`
+      : `<div class="acc">${p.prog ? `<button class="bProg" data-id="${esc(p.id)}" data-n="${esc(p.persona)}" data-h="${esc(p.prog)}" ${p.progYa ? '' : 'disabled title="Aún no llega la hora programada"'}>✓ ${esc(p.prog)}</button>` : ''}<button class="bRep" data-id="${esc(p.id)}" data-n="${esc(p.persona)}">Reportar</button><button class="bNA" data-id="${esc(p.id)}" data-n="${esc(p.persona)}">No asistió</button></div>`;
+    const txtProg = p.prog ? ' · Salida programada ' + p.prog : ' · Sin salida programada';
+    return `<div class="sal" data-row="${esc(p.id)}" data-p="${p.salida ? '0' : '1'}" data-q="${esc(normB(p.persona + ' ' + p.punto + ' ' + p.area))}"><div><div class="n">${esc(p.persona)}</div><div class="o">Entrada ${esc(p.hora)}${esc(txtProg)} · ${esc(p.estado === 'No aplica – vinculado' ? 'Vinculado' : p.estado)}</div></div>${der}</div>`;
+  }).join('') + '</div>').join('');
+  if (d.fecha && !total) h += '<p class="muted">No hay personas programadas en esta área este día.</p>';
+  h += '<p class="muted" style="margin-top:14px">Horas en militar con cuartos (18.25 = 6:15 p. m.), al cuarto más cercano. ★ = tu área. Puedes reportar la salida de cualquier área para apoyar a otro líder. «Reportar»: elige «Ahora» o escribe la hora real si reportas tarde. «No asistió»: si la persona no vino. Solo se reporta una vez' +
+    (d.puedeCorregir ? '; «Corregir» cambia una salida ya reportada.</p>' : '; si te equivocas, avisa a Dirección.</p>');
+  panelSal.innerHTML = h;
+  panelSal.querySelectorAll('.dias button').forEach(b => b.onclick = () => cargarSalidas(b.dataset.k));
+  panelSal.querySelectorAll('.fA button').forEach(b => b.onclick = () => { areaSalSel = b.dataset.a; pintarSalidas(ultimaSal); });
+  const ib = panelSal.querySelector('#buscaSal');
+  if (ib) ib.oninput = () => { buscaSal = ib.value; filtrarSal(); };
+  const bp = panelSal.querySelector('#bPend');
+  if (bp) bp.onclick = () => { soloPend = !soloPend; pintarSalidas(ultimaSal); };
+  filtrarSal();
+  panelSal.querySelectorAll('.bProg').forEach(b => b.onclick = async () => {
+    if (!confirm('¿' + b.dataset.n + ' salió a la hora programada, ' + b.dataset.h + '?')) return;
+    b.disabled = true;
+    try { pintarSalidas(await run('reportarSalida', credSal, b.dataset.id, 'PROG')); } catch (e) { alert(e.message); b.disabled = false; }
+  });
+  panelSal.querySelectorAll('.bLote').forEach(b => b.onclick = async () => {
+    const ids = b.dataset.ids.split(',');
+    if (!confirm('Se confirma la salida programada de ' + ids.length + ' persona(s) que ya cumplieron su horario.\n\nRevisa antes la lista: a quien haya salido a otra hora repórtalo con «Reportar».\n\n¿Confirmar?')) return;
+    b.disabled = true;
+    try { pintarSalidas(await run('confirmarProgramadas', credSal, ids)); } catch (e) { alert(e.message); b.disabled = false; }
+  });
+  panelSal.querySelectorAll('.bNA').forEach(b => b.onclick = async () => {
+    if (!confirm('¿Confirmas que ' + b.dataset.n + ' NO asistió?\n\nQueda registrado y solo Dirección lo puede corregir.')) return;
+    b.disabled = true;
+    try { pintarSalidas(await run('reportarSalida', credSal, b.dataset.id, 'NOASISTIO')); } catch (e) { alert(e.message); b.disabled = false; }
+  });
+  panelSal.querySelectorAll('.bRep').forEach(b => b.onclick = () => {
+    const fila = panelSal.querySelector('.sal[data-row="' + b.dataset.id + '"]');
+    const abierta = fila.nextElementSibling && fila.nextElementSibling.classList.contains('repBox');
+    panelSal.querySelectorAll('.repBox').forEach(x => x.remove());
+    if (abierta) return;
+    const t = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Bogota' }).split(':');
+    const minAhora = (+t[0] % 24) * 60 + (+t[1]);
+    const ahoraQ = (Math.round(minAhora / 15) * 15) % 1440;
+    const hQ = Math.floor(ahoraQ / 60), qQ = (ahoraQ % 60) / 15;
+    const box = document.createElement('div');
+    box.className = 'repBox';
+    box.innerHTML = `<b style="width:100%">Salida de ${esc(b.dataset.n)}</b>
+      <button class="ya">Ahora (${hQ}.${['00','25','50','75'][qQ]})</button>
+      <span class="muted">u otra hora:</span>
+      <select class="sh">${Array.from({ length: 24 }, (_, i) => `<option value="${i}" ${i === hQ ? 'selected' : ''}>${i}</option>`).join('')}</select>
+      <select class="sq">${['00','25','50','75'].map((c, i) => `<option value="${c}" ${i === qQ ? 'selected' : ''}>.${c}</option>`).join('')}</select>
+      <button class="otra">Guardar esa hora</button>
+      <button class="x">Cancelar</button><span class="muted err" style="width:100%">Hora militar con cuartos: 18.25 = 6:15 p. m.</span>`;
+    fila.after(box);
+    const enviar = async manual => {
+      box.querySelectorAll('button').forEach(x => x.disabled = true);
+      try { pintarSalidas(await run('reportarSalida', credSal, b.dataset.id, manual)); }
+      catch (e) { box.querySelector('.err').textContent = e.message; box.querySelectorAll('button').forEach(x => x.disabled = false); }
     };
-    dia.orden.push(clave);
+    box.querySelector('.ya').onclick = () => enviar('');
+    box.querySelector('.otra').onclick = () => enviar(box.querySelector('.sh').value + '.' + box.querySelector('.sq').value);
+    box.querySelector('.x').onclick = () => box.remove();
+  });
+  panelSal.querySelectorAll('.bCor').forEach(b => b.onclick = async () => {
+    const h2 = prompt('Hora de salida de ' + b.dataset.n + ' (militar con cuartos, ej. 18.25 = 6:15 p. m.):', b.dataset.h);
+    if (!h2) return;
+    try { pintarSalidas(await run('reportarSalida', credSal, b.dataset.id, h2)); } catch (e) { alert(e.message); }
   });
 }
 
-function esNota_(a) {
-  return /^(grupos|pendiente|ojo|por confirmar|nota)\b/i.test(sinTildes_(a)) || a.length > 80;
+/* ───── Líderes ───── */
+let claveP = '', fechaP = '', timerP = null;
+function initPorteria() {
+  $('vPort').classList.remove('hidden');
+  $('sub').textContent = 'Portería · salidas reportadas';
+  try { claveP = sessionStorage.getItem('atcPort') || ''; } catch (e) {}
+  $('entrarP').onclick = () => { claveP = $('claveP').value; cargarPorteria(); };
+  $('claveP').addEventListener('keydown', e => { if (e.key === 'Enter') $('entrarP').click(); });
+  if (claveP) cargarPorteria();
 }
-
-/** Normaliza la hora tal como está escrita: «8» → «8:00», «6 pm» → «6:00 p. m.». No adivina a. m. / p. m. */
-function normHora_(b) {
-  const s = sinTildes_(b).trim();
-  if (!s) return { ok: false };
-  const mm = s.match(/^(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?)?$/);
-  if (!mm) return { ok: false };
-  const hh = +mm[1], mi = mm[2] || '00';
-  if (hh > 23 || +mi > 59) return { ok: false };
-  const suf = mm[3] ? (/^p/.test(mm[3]) ? ' p. m.' : ' a. m.') : '';
-  return { ok: true, txt: hh + ':' + mi + suf };
-}
-
-function leerPlanta_() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(CFG.HOJA_PLANTA);
-  if (!sh) throw new Error('No encuentro la pestaña «' + CFG.HOJA_PLANTA + '».');
-  const v = sh.getDataRange().getDisplayValues();
-  const h = v[0].map(x => String(x).trim());
-  const iN = h.indexOf('Nombre'), iT = h.indexOf('Tipo de vinculación'), iE = h.indexOf('Estado'), iA = h.indexOf('Área'), iC = h.indexOf('Cargo principal');
-  if (iN < 0 || iT < 0 || iE < 0) throw new Error('La Planta no tiene las columnas Nombre / Tipo de vinculación / Estado.');
-  return v.slice(1)
-    .filter(r => r[iN] && /^activo$/i.test(String(r[iE]).trim()))
-    .map(r => ({ nombre: String(r[iN]).trim(), tipo: String(r[iT]).trim(), area: iA >= 0 ? String(r[iA]).trim() : '',
-      cargo: iC >= 0 ? String(r[iC]).trim() : '', tok: new Set(tokens_(r[iN])) }));
-}
-
-function cruzar_(nombre, planta) {
-  const t = tokens_(nombre);
-  if (!t.length) return { unico: false, motivo: 'Sin nombre' };
-  const cands = planta.filter(p => t.every(x => p.tok.has(x)));
-  if (cands.length === 1) return { unico: true, nombre: cands[0].nombre, tipo: cands[0].tipo };
-  if (!cands.length) return { unico: false, motivo: 'Sin cruce con Planta de personal' };
-  return { unico: false, motivo: 'Nombre ambiguo en Planta: ' + cands.map(c => c.nombre).join(' / ') };
-}
-
-/* ───────────────────────── Aplicación web ───────────────────────── */
-
-function doGet(e) {
-  const t = HtmlService.createTemplateFromFile('Index');
-  const pv = e && e.parameter && e.parameter.vista;
-  t.vista = (pv === 'admin' || pv === 'lider') ? pv : 'personal';
-  return t.evaluate()
-    .setTitle('Programación ATC')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
-}
-
-
-/**
- * API para la página externa (GitHub Pages): evita la falla de Google con varias cuentas abiertas.
- * La página manda {fn, args} y recibe {ok, data} o {ok:false, error}.
- */
-const API_FUNCIONES = {
-  listado, tarjeta, responder, tablero, reiniciarReloj, sugerirReemplazo,
-  lideres, vistaSalidas, reportarSalida, confirmarProgramadas, porteria
-};
-function doPost(e) {
-  let out;
-  try {
-    const req = JSON.parse(e.postData.contents || '{}');
-    const f = API_FUNCIONES[req.fn];
-    if (!f) throw 'Función no permitida.';
-    out = { ok: true, data: f.apply(null, req.args || []) };
-  } catch (err) {
-    out = { ok: false, error: String(err && err.message ? err.message : err) };
+async function cargarPorteria() {
+  let d;
+  try { d = await run('porteria', claveP, fechaP); }
+  catch (e) {
+    try { sessionStorage.removeItem('atcPort'); } catch (x) {}
+    $('loginErrP').textContent = e.message; $('loginP').classList.remove('hidden'); $('panPort').classList.add('hidden'); return;
   }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+  try { sessionStorage.setItem('atcPort', claveP); } catch (e) {}
+  $('loginP').classList.add('hidden'); $('panPort').classList.remove('hidden');
+  fechaP = d.fecha;
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  let h = '<div class="dias">' + d.fechas.map(f => `<button data-k="${esc(f.k)}" class="${f.k === d.fecha ? 'act' : ''}">${esc(cap(f.t))}</button>`).join('') + '</div>';
+  h += `<h2>Salidas · ${esc(cap(d.fechaTxt))}</h2><p class="muted">${d.personas.length} salidas reportadas · actualizado ${esc(d.ahora)}</p>`;
+  h += d.personas.length
+    ? '<div class="card" style="padding:0">' + d.personas.map(p => `<div style="display:flex;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--borde)"><span>${esc(p.persona)}</span><b>${esc(p.salida)}</b></div>`).join('') + '</div>'
+    : '<p class="muted">Todavía no hay salidas reportadas para este día.</p>';
+  h += '<p class="muted" style="margin-top:10px">Solo lectura y de referencia. En la planilla se anota siempre la hora real en que la persona pasa por portería. Horas en militar con cuartos (18.25 = 6:15 p. m.).</p>';
+  $('panPort').innerHTML = h;
+  $('panPort').querySelectorAll('.dias button').forEach(b => b.onclick = () => { fechaP = b.dataset.k; cargarPorteria(); });
+  clearTimeout(timerP); timerP = setTimeout(cargarPorteria, 60000);
 }
 
-/**
- * Personal: listado del día publicado (de hoy en adelante), agrupado por punto o montaje, en el orden del bosquejo.
- * Solo nombre, hora y punto: sin observaciones ni estado de los demás.
- */
-function listado(fechaKey) {
-  const hoy = Utilities.formatDate(new Date(), CFG.TZ, 'yyyy-MM-dd');
-  const filas = leerFilas_(hojaConf_()).map(f => f.v)
-    .filter(v => v[C['Fecha operación']] >= hoy && v[C['Estado']] !== EST.REEMP);
-  const fechas = unicos_(filas.map(v => v[C['Fecha operación']])).sort();
-  if (!fechas.length) return { fechas: [], fecha: '', areas: AREAS, grupos: [] };
-  const ultima = getConfig_('Última fecha publicada');
-  const fecha = fechas.indexOf(fechaKey) >= 0 ? fechaKey : (fechas.indexOf(ultima) >= 0 ? ultima : fechas[0]);
-  const grupos = [], idx = {};
-  filas.filter(v => v[C['Fecha operación']] === fecha).forEach(v => {
-    const area = v[C['Área']] || 'Mesa y Bar';
-    const titulo = String(v[C['Punto / montaje']]).split(' · MONTAJE')[0] || 'Sin sección';
-    const g = area + '|' + titulo;
-    if (!(g in idx)) { idx[g] = grupos.length; grupos.push({ area, titulo, personas: [] }); }
-    grupos[idx[g]].personas.push({ id: v[C['ID']], nombre: v[C['Persona (bosquejo)']], hora: v[C['Hora programada']] });
-  });
-  return { fechas: fechas.map(k => ({ k, t: fechaLarga_(k) })), fecha, fechaTxt: fechaLarga_(fecha), areas: AREAS, grupos };
-}
-
-/** Personal: tarjeta de una persona. Sin observación (decisión de Manuel, 23/11). */
-function tarjeta(id) {
-  vencer_();
-  const f = leerFilas_(hojaConf_()).find(x => x.v[C['ID']] === id);
-  if (!f) throw new Error('No encontré esa programación. Vuelve a buscar tu nombre.');
-  const v = f.v;
-  const venceTxt = v[C['Vence a las']];
-  return {
-    id, nombre: v[C['Persona (bosquejo)']], fecha: fechaLarga_(v[C['Fecha operación']]),
-    punto: v[C['Punto / montaje']], hora: v[C['Hora programada']], estado: v[C['Estado']],
-    confirma: v[C['Estado']] !== EST.NA,
-    venceMs: venceTxt ? parse_(venceTxt).getTime() : null,
-    venceHora: venceTxt ? Utilities.formatDate(parse_(venceTxt), CFG.TZ, 'h:mm a') : '',
-    ahoraMs: Date.now()
-  };
-}
-
-/** Personal: Confirmo / No puedo. Solo se responde una vez y antes de que venza el plazo. */
-function responder(id, respuesta) {
-  if (respuesta !== 'Confirmo' && respuesta !== 'No puedo') throw new Error('Respuesta no válida.');
-  const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
+async function initLider() {
+  $('vLider').classList.remove('hidden');
+  $('sub').textContent = 'Reporte de salidas';
+  panelSal = $('panLider');
   try {
-    vencer_();
-    const sh = hojaConf_();
-    const f = leerFilas_(sh).find(x => x.v[C['ID']] === id);
-    if (!f) throw new Error('No encontré esa programación.');
-    const estado = f.v[C['Estado']];
-    if (estado === EST.PEND) {
-      if (Date.now() > parse_(f.v[C['Vence a las']]).getTime()) {
-        sh.getRange(f.fila, C['Estado'] + 1).setValue(EST.VENC);
-      } else {
-        sh.getRange(f.fila, C['Estado'] + 1).setValue(respuesta === 'Confirmo' ? EST.OK : EST.NO);
-        sh.getRange(f.fila, C['Hora de respuesta'] + 1).setValue(fmt_(new Date()));
-        if (respuesta === 'No puedo') avisarNoPuede_(f.v);
-      }
-    }
-  } finally {
-    lock.releaseLock();
-  }
-  return tarjeta(id);
-}
-
-/** Correo a Dirección cuando alguien toca «No puedo» (Manuel, 24/11). Va al correo de «Config» o al dueño del script. */
-function avisarNoPuede_(v) {
-  try {
-    const para = getConfig_('Correo de avisos') || Session.getEffectiveUser().getEmail();
-    if (!para) return;
-    const url = ScriptApp.getService().getUrl();
-    const fecha = fechaLarga_(v[C['Fecha operación']]);
-    MailApp.sendEmail({
-      to: para,
-      subject: 'No puede: ' + v[C['Persona (bosquejo)']] + ' – ' + fecha + ' ' + v[C['Hora programada']],
-      body: v[C['Persona (bosquejo)']] + ' respondió «No puedo» para el ' + fecha + '.\n\n' +
-        'Área: ' + v[C['Área']] + '\nPunto / montaje: ' + v[C['Punto / montaje']] + '\nHora: ' + v[C['Hora programada']] +
-        (v[C['Observación']] ? '\nObservación: ' + v[C['Observación']] : '') +
-        '\n\nTablero (sugerir reemplazo): ' + (url ? url + '?vista=admin' : '')
-    });
-  } catch (e) { console.log('No se pudo enviar el aviso: ' + e); }
-}
-
-/** Tablero de Manuel (solo lectura). */
-function tablero(clave, fechaKey) {
-  if (!claveOk_(clave)) throw new Error('Clave incorrecta.');
-  vencer_();
-  const filas = leerFilas_(hojaConf_()).map(f => f.v);
-  const fechas = unicos_(filas.map(v => v[C['Fecha operación']])).sort().reverse();
-  const fecha = fechaKey && fechas.indexOf(fechaKey) >= 0 ? fechaKey : (getConfig_('Última fecha publicada') || fechas[0] || '');
-  const del = filas.filter(v => v[C['Fecha operación']] === fecha);
-  const cuenta = e => del.filter(v => v[C['Estado']] === e).length;
-  const pend = del.filter(v => v[C['Estado']] === EST.PEND);
-  const venceMax = pend.length ? Math.max(...pend.map(v => parse_(v[C['Vence a las']]).getTime())) : null;
-  return {
-    fecha, fechaTxt: fecha ? fechaLarga_(fecha) : '', fechas: fechas.map(k => ({ k, t: fechaLarga_(k) })),
-    ahoraMs: Date.now(), venceMax,
-    resumen: {
-      programados: del.filter(v => v[C['Estado']] !== EST.REEMP).length,
-      temporales: del.filter(v => [EST.PEND, EST.OK, EST.NO, EST.VENC].indexOf(v[C['Estado']]) >= 0).length,
-      confirmaron: cuenta(EST.OK), noPueden: cuenta(EST.NO), pendientes: pend.length,
-      noConfirmaron: cuenta(EST.VENC), vinculados: cuenta(EST.NA), reemplazados: cuenta(EST.REEMP)
-    },
-    filas: del.map(v => ({
-      id: v[C['ID']],
-      persona: v[C['Persona (bosquejo)']], planta: v[C['Nombre en Planta']], area: v[C['Área']],
-      punto: v[C['Punto / montaje']], hora: v[C['Hora programada']], obs: v[C['Observación']],
-      estado: v[C['Estado']], respuesta: v[C['Hora de respuesta']] ? v[C['Hora de respuesta']].slice(11, 16) : '',
-      vence: v[C['Vence a las']] ? v[C['Vence a las']].slice(11, 16) : '', nota: v[C['Nota']]
-    }))
-  };
-}
-
-/* ───────────────────────── Fase 2: reporte de salidas ───────────────────────── */
-/*
- * Quién reporta (decisión de Manuel, 23/11):
- *  - Manuel (clave del tablero) y quien tenga «Todas» en la pestaña Líderes (Amparo): ven, reportan y corrigen todo.
- *  - Cada líder: ve y reporta solo su(s) área(s). Reporta una sola vez; las correcciones las hace Manuel o Amparo.
- *  - Al reportar se elige «Ahora» (hora del reporte) u «Otra hora» (escrita a mano; no puede ser futura para el día de hoy).
- *    La hora queda en militar con cuartos, al cuarto más cercano (18.25 = 18:15). En «Horas reales» se escribe como 18:15.
- *    Queda registrado el tipo de hora. Corregir una salida ya reportada: solo Manuel y Amparo (Manuel, 24/11).
- */
-const SAL_COLS = ['Fecha operación', 'ID', 'Persona', 'Área', 'Punto / montaje', 'Hora de salida', 'Reportó',
-  'Hora del registro', 'Corregido por', 'Hora de corrección', 'Hora anterior', 'Tipo de hora', 'Pasada a Horas reales'];
-const S = {}; SAL_COLS.forEach((n, i) => S[n] = i);
-const LIDERES_INICIALES = [
-  ['Viviana Tobón', 'Hotel', 'Líder de Hotel'],
-  ['Fernando Grosso', 'Mantenimiento', 'Líder de Mantenimiento'],
-  ['Jairo Vásquez', 'Mantenimiento', 'Sublíder de Mantenimiento'],
-  ['Juan Ortiz', 'Cocina', 'Sublíder de Cocina'],
-  ['Leidy Ortega', 'Mesa y Bar', 'Encargada de eventos'],
-  ['Amparo Domínguez', 'Todas', 'Gerente']
-];
-
-/** Login de líderes: solo devuelve los nombres. */
-function lideres() { return leerLideres_().map(l => l.nombre); }
-
-/** Vista de salidas de un día para quien inició sesión. */
-function vistaSalidas(cred, fechaKey) {
-  const u = auth_(cred);
-  const hoy = Utilities.formatDate(new Date(), CFG.TZ, 'yyyy-MM-dd');
-  const conf = leerFilas_(hojaConf_()).map(f => f.v);
-  // Días disponibles: hoy y los dos anteriores que estén publicados (para turnos que cierran tarde).
-  const fechas = unicos_(conf.map(v => v[C['Fecha operación']])).filter(k => k <= hoy).sort().reverse().slice(0, 3);
-  const fecha = fechas.indexOf(fechaKey) >= 0 ? fechaKey : (fechas[0] || '');
-  const sal = {};
-  leerSalidas_().forEach(f => { if (f.v[S['Fecha operación']] === fecha) sal[f.v[S['ID']]] = f.v; });
-  const personas = conf
-    .filter(v => v[C['Fecha operación']] === fecha && v[C['Estado']] !== EST.REEMP && v[C['Estado']] !== EST.NO)
-    .filter(v => u.todas || u.areas.indexOf(v[C['Área']]) >= 0)
-    .map(v => {
-      const s2 = sal[v[C['ID']]];
-      return {
-        id: v[C['ID']], persona: v[C['Persona (bosquejo)']], area: v[C['Área']],
-        punto: String(v[C['Punto / montaje']]).split(' · MONTAJE')[0], hora: v[C['Hora programada']], estado: v[C['Estado']],
-        prog: v[C['Salida programada']] && minutos_(v[C['Salida programada']]) >= 0 ? decimal_(cuarto_(minutos_(v[C['Salida programada']]))) : '',
-        progYa: salidaYaPaso_(v),
-        salida: s2 ? s2[S['Hora de salida']] : '', reporto: s2 ? s2[S['Reportó']] : '',
-        manual: s2 ? /mano/i.test(s2[S['Tipo de hora']]) : false,
-        confProg: s2 ? /programada/i.test(s2[S['Tipo de hora']]) : false,
-        corregido: s2 ? s2[S['Corregido por']] : ''
-      };
-    });
-  return {
-    quien: u.nombre, todas: u.todas, puedeCorregir: u.puedeCorregir, areas: u.areas, propias: u.propias || [],
-    fecha, fechaTxt: fecha ? fechaLarga_(fecha) : '', fechas: fechas.map(k => ({ k, t: fechaLarga_(k) })),
-    ahora: Utilities.formatDate(new Date(), CFG.TZ, 'HH:mm'), personas
-  };
-}
-
-/** Portería: solo lectura. Nombre y hora de salida reportada, del día elegido (hoy y los dos anteriores). */
-function porteria(clave, fechaKey) {
-  const h = PropertiesService.getScriptProperties().getProperty('CLAVE_PORTERIA_SHA256');
-  if (!h) throw 'Todavía no hay clave de portería. Pídesela a Dirección.';
-  if (sha_(String(clave || '')) !== h) throw 'Clave incorrecta.';
-  // Portería solo ve lo que el líder ya reportó: nombre y hora de salida (sin «No asistió»).
-  // No se envían horas programadas ni la lista de quién está programado.
-  const hoy = Utilities.formatDate(new Date(), CFG.TZ, 'yyyy-MM-dd');
-  const sal = leerSalidas_().map(f => f.v);
-  const fechas = unicos_(sal.map(v => v[S['Fecha operación']]).concat([hoy])).filter(k => k && k <= hoy).sort().reverse().slice(0, 3);
-  const fecha = fechas.indexOf(fechaKey) >= 0 ? fechaKey : hoy;
-  const fmt = x => { const m = minutos_(x); return m >= 0 ? decimal_(cuarto_(m)) : String(x || ''); };
-  const del = sal.filter(v => v[S['Fecha operación']] === fecha && v[S['Hora de salida']] !== '');
-  const personas = del.filter(v => v[S['Hora de salida']] !== NO_ASISTIO)
-    .map(v => ({ persona: v[S['Persona']], salida: fmt(v[S['Hora de salida']]), m: minutos_(v[S['Hora de salida']]) }))
-    .sort((a, b) => a.m - b.m || a.persona.localeCompare(b.persona))
-    .map(p => ({ persona: p.persona, salida: p.salida }));
-  return { fecha, fechaTxt: fechaLarga_(fecha), fechas: fechas.map(k => ({ k, t: fechaLarga_(k) })),
-    ahora: Utilities.formatDate(new Date(), CFG.TZ, 'HH:mm'), personas };
-}
-
-/** Reporta (o corrige) la salida de una persona. horaManual solo para Manuel y Amparo («HH:MM»). */
-/** Confirma en bloque la salida programada de varias personas (solo las que ya pasaron). */
-function confirmarProgramadas(cred, ids) {
-  const u = auth_(cred);
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  let ok = 0, fecha = '';
-  try {
-    (ids || []).forEach(id => {
-      try { fecha = registrarSalida_(u, id, 'PROG') || fecha; ok++; } catch (e) { /* se omite: ya reportada, sin programada o aún no pasa */ }
-    });
-    try { sincronizarHoras_(); } catch (e) { console.log('Horas reales: ' + e); }
-  } finally { lock.releaseLock(); }
-  const r = vistaSalidas(cred, fecha);
-  r.mensaje = ok + ' salida' + (ok === 1 ? '' : 's') + ' programada' + (ok === 1 ? '' : 's') + ' confirmada' + (ok === 1 ? '' : 's') + '.';
-  return r;
-}
-
-/** ¿La salida programada ya pasó? Si es menor que la entrada, cruza medianoche: pasa al día siguiente. */
-function salidaYaPaso_(v) {
-  const sp = minutos_(v[C['Salida programada']]);
-  if (sp < 0) return false;
-  const ahora = new Date();
-  const hoy = Utilities.formatDate(ahora, CFG.TZ, 'yyyy-MM-dd');
-  const f = v[C['Fecha operación']];
-  const ent = minutos_(String(v[C['Hora programada']]).split(' · ')[0]);
-  const cruza = ent >= 0 && sp < ent;
-  const minAhora = minutos_(Utilities.formatDate(ahora, CFG.TZ, 'HH:mm'));
-  if (f < hoy) {
-    if (!cruza) return true;
-    const manana = Utilities.formatDate(new Date(Date.UTC(+f.slice(0, 4), +f.slice(5, 7) - 1, +f.slice(8, 10) + 1, 12)), 'UTC', 'yyyy-MM-dd');
-    return hoy > manana || minAhora >= sp;
-  }
-  if (f > hoy) return false;
-  return !cruza && minAhora >= sp;
-}
-
-function reportarSalida(cred, id, horaManual) {
-  const u = auth_(cred);
-  const lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
-    const fecha = registrarSalida_(u, id, horaManual);
-    try { sincronizarHoras_(); } catch (e) { console.log('Horas reales: ' + e); }
-    return vistaSalidas(cred, fecha);
-  } finally {
-    lock.releaseLock();
-  }
-}
-
-/** Núcleo del reporte. horaManual: '' = ahora · 'PROG' = salida programada de la grilla · '18.25' = otra hora. */
-function registrarSalida_(u, id, horaManual) {
-  {
-    const f = leerFilas_(hojaConf_()).find(x => x.v[C['ID']] === id);
-    if (!f) throw new Error('No encontré esa programación.');
-    const v = f.v;
-    if (!u.todas && u.areas.indexOf(v[C['Área']]) < 0) throw new Error('Esa persona no es de tu área.');
-    if (v[C['Estado']] === EST.REEMP || v[C['Estado']] === EST.NO) throw new Error('Esa persona no quedó programada ese día.');
-    const ahora = new Date();
-    const minAhora = minutos_(Utilities.formatDate(ahora, CFG.TZ, 'HH:mm'));
-    let min = minAhora;
-    const esProg = horaManual === 'PROG';
-    const noAsistio = horaManual === 'NOASISTIO';
-    if (noAsistio) {
-      horaManual = '';
-    } else if (esProg) {
-      min = minutos_(v[C['Salida programada']]);
-      if (min < 0) throw new Error('Esa persona no tiene salida programada en la grilla.');
-      if (!salidaYaPaso_(v)) throw new Error('La salida programada (' + decimal_(cuarto_(min)) + ') todavía no ha llegado.');
-      horaManual = '';
-    } else if (horaManual) {
-      min = minutos_(horaManual);
-      if (min < 0 || min >= 1440) throw new Error('Hora no válida. Escríbela en hora militar con cuartos, así: 18.25');
-      const hoy = Utilities.formatDate(ahora, CFG.TZ, 'yyyy-MM-dd');
-      if (v[C['Fecha operación']] === hoy && min > minAhora) {
-        throw new Error('La hora ' + decimal_(cuarto_(min)) + ' todavía no ha pasado. Revisa la hora de salida.');
-      }
-    }
-    // Hora militar con cuartos, al cuarto más cercano (Manuel, 24/11): 18:07 → 18.00 · 18:08 → 18.25
-    const hora = noAsistio ? NO_ASISTIO : decimal_(cuarto_(min));
-    const sh = hojaSal_();
-    const ex = leerSalidas_().find(x => x.v[S['ID']] === id);
-    if (ex) {
-      if (!u.puedeCorregir) throw new Error(ex.v[S['Hora de salida']] === NO_ASISTIO ? 'Ya quedó marcada como «No asistió». Para corregirla, avisa a Dirección.' : 'Esta salida ya fue reportada a las ' + ex.v[S['Hora de salida']] + '. Para corregirla, avisa a Dirección.');
-      sh.getRange(ex.fila, S['Hora anterior'] + 1).setValue(ex.v[S['Hora de salida']]);
-      sh.getRange(ex.fila, S['Hora de salida'] + 1).setValue(hora);
-      sh.getRange(ex.fila, S['Corregido por'] + 1).setValue(u.nombre);
-      sh.getRange(ex.fila, S['Hora de corrección'] + 1).setValue(fmt_(ahora));
-      sh.getRange(ex.fila, S['Tipo de hora'] + 1).setValue(noAsistio ? 'Corregida a no asistió' : esProg ? 'Corregida a la salida programada' : horaManual ? 'Corregida a mano' : 'Corregida a la hora actual');
+    const ns = await run('lideres');
+    $('nomL').innerHTML = '<option value="">Elige tu nombre</option>' + ns.map(n => `<option>${esc(n)}</option>`).join('');
+  } catch (e) { $('loginErrL').textContent = e.message; }
+  let guardada = null;
+  try { guardada = JSON.parse(sessionStorage.getItem('atcLider') || 'null'); } catch (e) {}
+  const entrar = async c => {
+    credSal = c;
+    if (await cargarSalidas('')) {
+      try { sessionStorage.setItem('atcLider', JSON.stringify(c)); } catch (e) {}
+      $('loginL').classList.add('hidden'); panelSal.classList.remove('hidden');
     } else {
-      const fila = new Array(SAL_COLS.length).fill('');
-      fila[S['Fecha operación']] = v[C['Fecha operación']];
-      fila[S['ID']] = id;
-      fila[S['Persona']] = v[C['Persona (bosquejo)']];
-      fila[S['Área']] = v[C['Área']];
-      fila[S['Punto / montaje']] = v[C['Punto / montaje']];
-      fila[S['Hora de salida']] = hora;
-      fila[S['Reportó']] = u.nombre;
-      fila[S['Hora del registro']] = fmt_(ahora);
-      fila[S['Tipo de hora']] = noAsistio ? 'No asistió' : esProg ? 'Salida programada confirmada' : horaManual ? 'Escrita a mano' : 'Hora actual';
-      sh.appendRow(fila);
+      try { sessionStorage.removeItem('atcLider'); } catch (e) {}
+      $('loginErrL').textContent = 'Nombre o clave incorrectos.'; panelSal.classList.add('hidden');
     }
-    return v[C['Fecha operación']];
-  }
-}
-
-/** cred = { tipo: 'admin', clave } o { tipo: 'lider', nombre, clave }. */
-function auth_(cred) {
-  cred = cred || {};
-  if (cred.tipo === 'admin') {
-    if (!claveOk_(cred.clave)) throw new Error('Clave incorrecta.');
-    return { nombre: 'Manuel (Dirección)', todas: true, puedeCorregir: true, areas: AREAS, propias: [] };
-  }
-  const l = leerLideres_().find(x => x.nombre === cred.nombre);
-  const h = l && PropertiesService.getScriptProperties().getProperty(propLider_(l.nombre));
-  if (!l || !h || !cred.clave || sha_(String(cred.clave)) !== h) throw new Error('Nombre o clave incorrectos.');
-  // Todos los líderes ven y reportan todas las áreas (se apoyan entre ellos; Manuel, 24/11).
-  // Su(s) área(s) propia(s) solo define(n) qué ven primero. Corregir: solo «Todas» (Amparo) y Manuel.
-  const todas = l.areas.some(a => /^todas$/i.test(a));
-  return { nombre: l.nombre, todas: true, puedeCorregir: todas, areas: todas ? AREAS : l.areas, propias: todas ? [] : l.areas };
-}
-
-function propLider_(nombre) { return 'CLAVE_LIDER_' + tokens_(nombre).join('_'); }
-
-function leerLideres_() {
-  const sh = hojaLid_();
-  const n = sh.getLastRow() - 1;
-  if (n < 1) return [];
-  const v = sh.getRange(2, 1, n, 3).getDisplayValues();
-  const props = PropertiesService.getScriptProperties();
-  return v.filter(r => String(r[0]).trim() && String(r[1]).trim()).map(r => ({
-    nombre: String(r[0]).trim(),
-    areas: String(r[1]).split(',').map(a => a.trim()).filter(Boolean)
-      .map(a => AREAS.find(x => sinTildes_(x) === sinTildes_(a)) || a),
-    tieneClave: !!props.getProperty(propLider_(String(r[0]).trim()))
-  }));
-}
-
-function leerSalidas_() {
-  const sh = hojaSal_();
-  const n = sh.getLastRow() - 1;
-  if (n < 1) return [];
-  return sh.getRange(2, 1, n, SAL_COLS.length).getDisplayValues().map((v, i) => ({ fila: i + 2, v })).filter(f => f.v[S['ID']]);
-}
-
-function hojaSal_() {
-  const ss = SpreadsheetApp.getActive();
-  let sh = ss.getSheetByName(CFG.HOJA_SAL);
-  if (sh && String(sh.getRange(1, SAL_COLS.length).getDisplayValue()) !== SAL_COLS[SAL_COLS.length - 1]) {
-    sh.getRange(1, 1, 1, SAL_COLS.length).setValues([SAL_COLS]).setFontWeight('bold').setBackground('#e8f0fe');
-    sh.getRange(2, 1, sh.getMaxRows() - 1, SAL_COLS.length).setNumberFormat('@');
-  }
-  if (!sh) {
-    sh = ss.insertSheet(CFG.HOJA_SAL);
-    sh.getRange(1, 1, sh.getMaxRows(), SAL_COLS.length).setNumberFormat('@');
-    sh.getRange(1, 1, 1, SAL_COLS.length).setValues([SAL_COLS]).setFontWeight('bold').setBackground('#e8f0fe');
-    sh.setFrozenRows(1);
-  }
-  return sh;
-}
-
-function hojaLid_() {
-  const ss = SpreadsheetApp.getActive();
-  let sh = ss.getSheetByName(CFG.HOJA_LID);
-  if (!sh) {
-    sh = ss.insertSheet(CFG.HOJA_LID);
-    const filas = [['Nombre', 'Áreas (separadas por coma, o «Todas»)', 'Cargo']].concat(LIDERES_INICIALES);
-    sh.getRange(1, 1, filas.length, 3).setValues(filas);
-    sh.getRange(1, 1, 1, 3).setFontWeight('bold').setBackground('#e8f0fe');
-    sh.setFrozenRows(1);
-    sh.setColumnWidth(1, 200); sh.setColumnWidth(2, 300); sh.setColumnWidth(3, 220);
-    sh.getRange(1, 5).setValue('Las claves NO van aquí: se ponen desde el menú Programación → Poner o cambiar la clave de un líder.');
-  }
-  return sh;
-}
-
-/**
- * Tablero: reinicia el reloj del día para quienes no han respondido (Pendiente y No confirmó).
- * No toca a quien confirmó, dijo «No puedo», es vinculado o fue reemplazado.
- */
-function reiniciarReloj(clave, fechaKey) {
-  if (!claveOk_(clave)) throw new Error('Clave incorrecta.');
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    const sh = hojaConf_();
-    const ahora = new Date();
-    const plazo = Number(getConfig_('Plazo de confirmación (minutos)')) || CFG.PLAZO_DEFECTO;
-    const vence = fmt_(new Date(ahora.getTime() + plazo * 60000));
-    const marca = 'Reloj reiniciado ' + Utilities.formatDate(ahora, CFG.TZ, 'dd/MM HH:mm');
-    let n = 0;
-    leerFilas_(sh).forEach(f => {
-      const v = f.v;
-      if (v[C['Fecha operación']] !== fechaKey) return;
-      if (v[C['Estado']] !== EST.PEND && v[C['Estado']] !== EST.VENC) return;
-      sh.getRange(f.fila, C['Estado'] + 1).setValue(EST.PEND);
-      sh.getRange(f.fila, C['Vence a las'] + 1).setValue(vence);
-      const nota = v[C['Nota']];
-      sh.getRange(f.fila, C['Nota'] + 1).setValue(nota && nota.indexOf('Reloj reiniciado') < 0 ? nota + ' | ' + marca : marca);
-      n++;
-    });
-    if (!n) throw new Error('No hay nadie sin responder ese día.');
-  } finally {
-    lock.releaseLock();
-  }
-  return tablero(clave, fechaKey);
-}
-
-/* ───────────────────────── Sugerir reemplazo ───────────────────────── */
-/*
- * Reglas (Manuel, 23/11): solo sugiere, no cambia nada.
- *  - Candidatos: temporales activos de la Planta, del área (o sin área), no programados ese día,
- *    sin novedad en «Novedades» para esa fecha y sin «NO TENER EN CUENTA».
- *  - Primero los del mismo rol; luego por disponibilidad del día (pestaña «Disponibilidad»):
- *    disponible / revisar; se descarta solo con un «no» explícito para ese día.
- *  - Se muestra el texto original de disponibilidad para que Manuel decida.
- */
-const DIA_RE = [
-  'domingos?|dom', 'lunes|lun', 'martes|mar', 'miercoles|miecoles|mie', 'jueves|jue', 'viernes|vie', 'sabados?|sab'
-];
-const ROLES = [
-  { k: 'Encargado de eventos', re: /coordin|encargad[oa]s? de evento/ },
-  { k: 'Patinador', re: /patinad|tobogan/ },
-  { k: 'Mesero', re: /meser/ },
-  { k: 'Punto de venta', re: /fonda|barra|chabola|miscelanea|punto de venta|\bbar\b/ },
-  { k: 'Auxiliar', re: /auxiliar|refuerzo|apoyo/ },
-  { k: 'Hotel', re: /hotel|camarer|recepcion/ },
-  { k: 'Salvavidas', re: /salvavidas/ },
-  { k: 'Logística', re: /logistica/ }
-];
-
-function sugerirReemplazo(clave, id) {
-  if (!claveOk_(clave)) throw new Error('Clave incorrecta.');
-  const conf = leerFilas_(hojaConf_()).map(f => f.v);
-  const v = conf.find(x => x[C['ID']] === id);
-  if (!v) throw new Error('No encontré esa programación.');
-  const fecha = v[C['Fecha operación']];
-  const [y, m, d] = fecha.split('-').map(Number);
-  const dow = new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay();
-  const fechaNum = y * 10000 + m * 100 + d;
-  const area = v[C['Área']];
-  const planta = leerPlanta_();
-  // Rol del cupo: observación + punto del bosquejo, o cargo del que no puede.
-  const pBase = planta.find(p => p.nombre === v[C['Nombre en Planta']]);
-  const textoCupo = sinTildes_(v[C['Observación']] + ' ' + v[C['Punto / montaje']]);
-  let rol = ROLES.find(r => r.re.test(textoCupo));
-  if (!rol && pBase) rol = ROLES.find(r => r.re.test(sinTildes_(pBase.cargo)));
-  // Programados ese día (incluye a quien dijo No puedo).
-  const ocupados = new Set();
-  conf.filter(x => x[C['Fecha operación']] === fecha && x[C['Estado']] !== EST.REEMP).forEach(x => {
-    if (x[C['Nombre en Planta']]) ocupados.add(x[C['Nombre en Planta']]);
-    const c = cruzar_(x[C['Persona (bosquejo)']], planta); if (c.unico) ocupados.add(c.nombre);
-  });
-  const novedades = leerNovedades_(planta, fechaNum);
-  const disp = leerDisponibilidad_(planta);
-  const areaOk = p => {
-    if (area === 'Mesa y Bar') return ['Mesa y Bar', '', 'Otra', 'Áreas comunes'].indexOf(p.area) >= 0;
-    if (area === 'Hotel') return p.area === 'Hotel' || /hotel/.test(sinTildes_((disp[p.nombre] || {}).apoyo || ''));
-    return p.area === area;
   };
-  const candidatos = [];
-  let descartados = 0;
-  planta.filter(p => /temporal/i.test(p.tipo) && !ocupados.has(p.nombre) && areaOk(p)).forEach(p => {
-    if (novedades[p.nombre]) { descartados++; return; }
-    const ds = disp[p.nombre] || { apoyo: '', textos: [] };
-    const ev = evaluarDia_(ds.textos, dow, d, m);
-    if (ev === 'no') { descartados++; return; }
-    const rolTxt = sinTildes_(ds.apoyo + ' ' + p.cargo);
-    const coincide = !!rol && rol.re.test(rolTxt);
-    candidatos.push({
-      nombre: p.nombre, rol: (ds.apoyo || p.cargo || '').replace(/\s*\n\s*/g, ' · '),
-      disp: ds.textos.join(' | ') || 'Sin datos de disponibilidad', estado: ev, coincide,
-      puntos: (coincide ? 2 : 0) + (ev === 'si' ? 2 : 1)
-    });
-  });
-  candidatos.sort((a, b) => b.puntos - a.puntos || a.nombre.localeCompare(b.nombre));
-  return {
-    persona: v[C['Persona (bosquejo)']], punto: v[C['Punto / montaje']], hora: v[C['Hora programada']],
-    fechaTxt: fechaLarga_(fecha), rol: rol ? rol.k : 'sin rol claro', area,
-    candidatos: candidatos.slice(0, 5), total: candidatos.length, descartados
-  };
+  $('entrarL').onclick = () => entrar({ tipo: 'lider', nombre: $('nomL').value, clave: $('claveL').value });
+  $('claveL').addEventListener('keydown', e => { if (e.key === 'Enter') $('entrarL').click(); });
+  if (guardada) entrar(guardada);
 }
 
-/** Devuelve 'si', 'revisar' o 'no' para un día, leyendo el texto libre de disponibilidad. */
-function evaluarDia_(textos, dow, dia, mes) {
-  const re = new RegExp('\\b(' + DIA_RE[dow] + ')\\b');
-  const finde = dow === 0 || dow === 6;
-  let especifico = '', general = '';
-  const orden = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
-  textos.forEach(t => {
-    sinTildes_(t).replace(/[ \t]+/g, ' ').split(/\n|·|\|/).map(x => x.trim()).filter(Boolean).forEach(seg => {
-      if (/no tener en cuenta/.test(seg)) { especifico = 'no'; return; }
-      // Segmentos con fecha (p. ej. «mié 18 no», «del 23 al 28»): solo cuentan si son de ese día.
-      const rango = seg.match(/del (\d{1,2}) al (\d{1,2})/);
-      const fechas = (seg.match(/\b(dom|lun|mar|mie|jue|vie|sab)[a-z]* (\d{1,2})\b/g) || []).map(x => +x.match(/\d+/)[0]);
-      if (rango || fechas.length) {
-        const aplica = rango ? (dia >= +rango[1] && dia <= +rango[2]) : fechas.indexOf(dia) >= 0;
-        if (!aplica || especifico === 'no') return;
-        const trozo = rango ? seg : (seg.split(/,/).find(x => new RegExp('\\b' + dia + '\\b').test(x)) || seg);
-        especifico = /\bno\b/.test(trozo) && !/menos/.test(trozo) ? 'no'
-          : (/hasta|desde|pendiente|confirmar|validar/.test(trozo) ? 'revisar' : 'si');
-        return;
-      }
-      if (new RegExp('\\bno (los |el )?(' + DIA_RE[dow] + ')').test(seg) || new RegExp('\\b(' + DIA_RE[dow] + ')\\s*,?\\s*no\\b').test(seg)) { general = 'no'; return; }
-      if (general === 'no') return;
-      if (/todos los dias|toda la semana|cualquier dia|disponibilidad completa/.test(seg)) { general = general || 'si'; return; }
-      // Partes separadas por coma: «Día completo los sábados, domingos y lunes, de martes a viernes desde las 2pm».
-      seg.split(/[,;]/).map(x => x.trim()).filter(Boolean).forEach(parte => {
-        const rg = parte.match(/(domingo|lunes|martes|miercoles|jueves|viernes|sabado)s? a (domingo|lunes|martes|miercoles|jueves|viernes|sabado)/);
-        let enRango = false;
-        if (rg) { const a = orden.indexOf(rg[1]), b = orden.indexOf(rg[2]); enRango = a <= b ? (dow >= a && dow <= b) : (dow >= a || dow <= b); }
-        const toca = enRango || re.test(parte) || (finde && /fin de semana/.test(parte)) || (!finde && /entre semana/.test(parte));
-        if (!toca) return;
-        const dudosa = /\bno\b|estudia|universidad|validar|informa|a partir|desde las|hasta|solo|manana|noche|\d\s*(am|pm)/.test(parte) ||
-          /\bno\b|estudia|universidad/.test(seg);
-        if (!dudosa) general = 'si';
-        else if (general !== 'si') general = 'revisar';
-      });
-    });
-  });
-  return especifico || general || 'revisar';
+function initAdmin() {
+  $('vAdmin').classList.remove('hidden');
+  panelSal = $('panSal');
+  $('tConf').onclick = () => { $('tConf').classList.add('act'); $('tSal').classList.remove('act'); $('panConf').classList.remove('hidden'); $('panSal').classList.add('hidden'); };
+  $('tSal').onclick = () => { $('tSal').classList.add('act'); $('tConf').classList.remove('act'); $('panSal').classList.remove('hidden'); $('panConf').classList.add('hidden'); credSal = { tipo: 'admin', clave }; cargarSalidas(''); };
+  $('sub').textContent = 'Tablero de Dirección';
+  try { clave = sessionStorage.getItem('atcClave') || ''; } catch (e) {}
+  $('entrar').onclick = () => { clave = $('clave').value; cargar(); };
+  $('clave').addEventListener('keydown', e => { if (e.key === 'Enter') $('entrar').click(); });
+  $('fecha').onchange = () => { fechaSel = $('fecha').value; cargar(); };
+  if (clave) cargar();
 }
-
-function leerDisponibilidad_(planta) {
-  const sh = SpreadsheetApp.getActive().getSheetByName('Disponibilidad');
-  const out = {};
-  if (!sh) return out;
-  const v = sh.getDataRange().getDisplayValues();
-  v.forEach((r, i) => {
-    if (i < 3) return;
-    const a = String(r[0] || '').trim(), b = String(r[1] || '').trim();
-    const nom = a && !/^\(/.test(a) ? a : (b && !/^\(/.test(b) ? b : '');
-    if (!nom || (!r[2] && !r[4] && !r[5])) return;
-    let x = cruzar_(nom, planta);
-    if (!x.unico && b && nom !== b) x = cruzar_(b, planta);
-    if (!x.unico) return;
-    const o = out[x.nombre] || (out[x.nombre] = { apoyo: '', textos: [] });
-    if (String(r[2] || '').trim()) o.apoyo = String(r[2]).trim();
-    [r[4], r[5]].forEach(t => { t = String(t || '').trim(); if (t) o.textos.unshift(t); }); // lo más reciente primero
-  });
-  return out;
-}
-
-function leerNovedades_(planta, fechaNum) {
-  const sh = SpreadsheetApp.getActive().getSheetByName('Novedades');
-  const out = {};
-  if (!sh) return out;
-  const num = s => { const mm = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return mm ? +mm[3] * 10000 + +mm[2] * 100 + +mm[1] : 0; };
-  sh.getDataRange().getDisplayValues().slice(1).forEach(r => {
-    const desde = num(r[3]), hasta = num(r[4]) || desde;
-    if (!desde || fechaNum < desde || fechaNum > hasta) return;
-    const x = cruzar_(r[1], planta);
-    if (x.unico) out[x.nombre] = String(r[2] || 'Novedad');
-  });
-  return out;
-}
-
-/* ───────────────────────── Reloj ───────────────────────── */
-
-/** Pasa a «No confirmó» a quien siguió Pendiente después de su hora de plazo. Corre cada 5 min y en cada consulta. */
-function vencer_() {
-  const sh = hojaConf_();
-  const ahora = Date.now();
-  leerFilas_(sh).forEach(f => {
-    if (f.v[C['Estado']] === EST.PEND && f.v[C['Vence a las']] && parse_(f.v[C['Vence a las']]).getTime() < ahora) {
-      sh.getRange(f.fila, C['Estado'] + 1).setValue(EST.VENC);
-    }
-  });
-}
-
-function relojCincoMin() {
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(10000)) return;
+async function cargar() {
+  sugAbiertas = 0;
   try {
-    vencer_();
-    try { sincronizarHoras_(); } catch (e) { console.log('Horas reales: ' + e); }
-  } finally { lock.releaseLock(); }
+    const d = await run('tablero', clave, fechaSel);
+    try { sessionStorage.setItem('atcClave', clave); } catch (e) {}
+    $('login').classList.add('hidden'); $('tab').classList.remove('hidden');
+    pintarTablero(d);
+    clearTimeout(tAuto); tAuto = setTimeout(function re() { if (sugAbiertas) { tAuto = setTimeout(re, 30000); return; } cargar(); }, 30000);
+  } catch (e) {
+    try { sessionStorage.removeItem('atcClave'); } catch (x) {}
+    $('login').classList.remove('hidden'); $('tab').classList.add('hidden');
+    $('loginErr').textContent = e.message;
+  }
 }
-
-/* ───────────────────────── Fase 3: salidas → Horas reales ───────────────────────── */
-/*
- * Reglas (Manuel, 24/11):
- *  - Automático: cada 5 minutos y después de cada reporte.
- *  - Solo llena filas que ya existen en «Horas reales – <Mes> <año>» (fecha + persona). No crea filas:
- *    espera a que se cargue portería.
- *  - Manda lo que el líder reporta en el aplicativo: escribe la columna G (hora de reporte) y deja en la H
- *    quién reportó y, si había otra hora, la anterior. No toca fórmulas ni otras columnas.
- *  - Si la salida se corrige en el aplicativo, se vuelve a pasar.
- */
-function sincronizarHoras_() {
-  const sal = leerSalidas_();
-  if (!sal.length) return 0;
-  const conf = {};
-  leerFilas_(hojaConf_()).forEach(f => { conf[f.v[C['ID']]] = f.v; });
-  const shSal = hojaSal_();
-  const hojas = {};
-  let n = 0;
-  sal.forEach(f => {
-    const v = f.v;
-    const hora = v[S['Hora de salida']];
-    if (!hora) return;
-    const marca = String(v[S['Pasada a Horas reales']] || '');
-    if (marca.split(' (')[0] === hora) return; // ya pasada con esta misma hora
-    const c = conf[v[S['ID']]];
-    const nombre = c ? (c[C['Nombre en Planta']] || c[C['Persona (bosquejo)']]) : v[S['Persona']];
-    const [y, m, d] = String(v[S['Fecha operación']]).split('-').map(Number);
-    const mes = NOMBRE_MES[m], Mes = mes.charAt(0).toUpperCase() + mes.slice(1);
-    const nomHoja = 'Horas reales – ' + Mes + ' ' + y;
-    if (!(nomHoja in hojas)) {
-      const sh = SpreadsheetApp.getActive().getSheetByName(nomHoja);
-      hojas[nomHoja] = sh ? { sh, v: sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 8).getDisplayValues() } : null;
-    }
-    const H = hojas[nomHoja];
-    if (!H) return;
-    const fechaTxt = pad_(d) + '/' + pad_(m) + '/' + y;
-    const clave = tokens_(nombre).sort().join(' ');
-    const i = H.v.findIndex((r, k) => k >= 4 && normFecha_(r[0]) === fechaTxt && tokens_(r[1]).sort().join(' ') === clave);
-    if (i < 0) return; // la fila aún no existe: se reintenta en la próxima pasada
-    const fila = i + 1;
-    const antes = String(H.v[i][6] || '').trim();
-    const notaH = String(H.v[i][7] || '').replace(/ ?\[App:[^\]]*\]/g, '').trim();
-    const cambio = antes && horaIgual_(antes, hora) ? '' : (antes ? ' · antes ' + antes : '');
-    const quien = v[S['Corregido por']] ? 'corrigió ' + v[S['Corregido por']] : 'reportó ' + v[S['Reportó']];
-    const tipoH = String(v[S['Tipo de hora']] || '');
-    if (hora === NO_ASISTIO) {
-      // No asistió: no se escribe hora en G (se deja como esté); solo la marca en H.
-      const tagNA = '[App: no asistió – ' + quien + ']';
-      H.sh.getRange(fila, 8).setValue((notaH ? notaH + ' ' : '') + tagNA);
-      H.v[i][7] = (notaH ? notaH + ' ' : '') + tagNA;
-      shSal.getRange(f.fila, S['Pasada a Horas reales'] + 1).setValue(hora + ' (' + fmt_(new Date()) + ')');
-      n++;
-      return;
-    }
-    const tag = '[App: ' + quien + (/mano/i.test(tipoH) ? ' (hora a mano)' : /programada/i.test(tipoH) ? ' (salida programada confirmada)' : '') + cambio + ']';
-    H.sh.getRange(fila, 7).setValue(hhmm_(minutos_(hora)));
-    H.sh.getRange(fila, 8).setValue((notaH ? notaH + ' ' : '') + tag);
-    H.v[i][6] = hhmm_(minutos_(hora)); H.v[i][7] = (notaH ? notaH + ' ' : '') + tag;
-    shSal.getRange(f.fila, S['Pasada a Horas reales'] + 1).setValue(hora + ' (' + fmt_(new Date()) + ')');
-    n++;
+let filArea = 'Todas', filEst = 'Todos', ultimoTab = null;
+const corto = p => String(p || '').split(' · ').slice(0, 2).join(' · ');
+function pintarTablero(d) {
+  ultimoTab = d;
+  fechaSel = d.fecha;
+  $('fecha').innerHTML = d.fechas.length
+    ? d.fechas.map(f => `<option value="${esc(f.k)}" ${f.k === d.fecha ? 'selected' : ''}>${esc(cap(f.t))}</option>`).join('')
+    : '<option>Aún no hay nada publicado</option>';
+  const r = d.resumen;
+  const k = [['tot', 'Programados', r.programados], ['ok', 'Confirmaron', r.confirmaron], ['no', 'No pueden', r.noPueden],
+             ['pend', 'Pendientes', r.pendientes], ['venc', 'No confirmaron', r.noConfirmaron], ['na', 'Vinculados', r.vinculados]];
+  $('kpis').innerHTML = k.map(([c, t, n]) => `<div class="kpi k-${c}"><b>${n}</b><span>${t}</span></div>`).join('');
+  const T = r.temporales || 0, pc = n => T ? (100 * n / T) + '%' : '0';
+  $('barra').innerHTML = T ? `<div class="barra"><span style="width:${pc(r.confirmaron)};background:var(--verde)"></span><span style="width:${pc(r.pendientes)};background:var(--ambar)"></span><span style="width:${pc(r.noPueden)};background:var(--rojo)"></span><span style="width:${pc(r.noConfirmaron)};background:#6b2fb3"></span></div>
+    <div class="leyenda">Temporales: ${r.confirmaron} de ${T} confirmaron (${Math.round(100 * r.confirmaron / T)} %)</div>` : '';
+  clearInterval(tCuenta);
+  const offs = d.ahoraMs - Date.now();
+  const tick = () => {
+    if (!d.venceMax) { $('tiempo').textContent = r.temporales ? 'El plazo de confirmación ya terminó.' : ''; return; }
+    const q = d.venceMax - (Date.now() + offs);
+    $('tiempo').textContent = q > 0 ? '⏱️ Tiempo restante para confirmar: ' + mmss(q) : 'Plazo vencido; se actualiza en segundos.';
+  };
+  tick(); tCuenta = setInterval(tick, 1000);
+  const sinResp = r.pendientes + r.noConfirmaron;
+  $('reinicio').innerHTML = sinResp ? `<button class="btn" id="bReini" style="background:var(--ambar2);color:var(--ambar);border:1px solid var(--ambar);margin-top:10px">⏱️ Reiniciar reloj para los ${sinResp} que no han respondido</button>` : '';
+  if (sinResp) $('bReini').onclick = async () => {
+    if (!confirm('Se le da una hora nueva a los ' + sinResp + ' temporales que no han respondido (Pendientes y No confirmaron).\n\nNo cambia a quienes ya confirmaron, dijeron que no pueden, a los vinculados ni a los reemplazados.\n\n¿Reiniciar el reloj?')) return;
+    $('bReini').disabled = true;
+    try { pintarTablero(await run('reiniciarReloj', clave, d.fecha)); } catch (e) { alert(e.message); $('bReini').disabled = false; }
+  };
+  const lista = (fs, conHora) => {
+    const g = {}, o = [];
+    fs.forEach(f => { const t = f.area + ' · ' + corto(f.punto); if (!g[t]) { g[t] = []; o.push(t); } g[t].push(f); });
+    return '<div class="mini">' + o.map(t => `<h4>${esc(t)}</h4>` + g[t].map(f => `<div class="fila">${esc(f.persona)}<span>${esc(conHora ? f.hora : f.nota)}</span></div>` +
+      (conHora ? `<button class="bSug" data-id="${esc(f.id)}">💡 Sugerir reemplazo</button><div class="sugBox" data-for="${esc(f.id)}"></div>` : '')).join('')).join('') + '</div>';
+  };
+  const noP = d.filas.filter(f => f.estado === 'No puede');
+  const venc = d.filas.filter(f => f.estado === 'No confirmó');
+  const rev = d.filas.filter(f => f.nota && f.estado !== 'Reemplazado');
+  let a = '';
+  if (noP.length) a += `<details class="caja" open><summary>🔴 No pueden – reemplazar (${noP.length})</summary>${lista(noP, true)}</details>`;
+  if (venc.length) a += `<details class="caja venc"><summary>🟣 No confirmaron a tiempo (${venc.length})</summary>${lista(venc, true)}</details>`;
+  if (rev.length) a += `<details class="caja rev"><summary>🟠 Revisar nombre u hora (${rev.length})</summary>${lista(rev, false)}</details>`;
+  $('alertas').innerHTML = a;
+  enlazarSug_($('alertas'));
+  pintarLista_();
+}
+function pintarLista_() {
+  const d = ultimoTab; if (!d) return;
+  const areas = ['Todas'].concat(AREAS_ORDEN.filter(x => d.filas.some(f => f.area === x)));
+  if (areas.indexOf(filArea) < 0) filArea = 'Todas';
+  $('fArea').innerHTML = areas.length > 2 ? areas.map(x => `<button class="${x === filArea ? 'act' : ''}" data-v="${esc(x)}">${esc(x)}</button>`).join('') : '';
+  const ests = ['Todos', 'No puede', 'No confirmó', 'Pendiente', 'Confirmó', 'No aplica – vinculado'];
+  $('fEst').innerHTML = ests.map(x => `<button class="${x === filEst ? 'act' : ''}" data-v="${esc(x)}">${esc(x === 'No aplica – vinculado' ? 'Vinculados' : x)}</button>`).join('');
+  $('fArea').querySelectorAll('button').forEach(b => b.onclick = () => { filArea = b.dataset.v; pintarLista_(); });
+  $('fEst').querySelectorAll('button').forEach(b => b.onclick = () => { filEst = b.dataset.v; pintarLista_(); });
+  const fs = d.filas.filter(f => (filArea === 'Todas' || f.area === filArea) && (filEst === 'Todos' || f.estado === filEst) && (filEst !== 'Todos' || f.estado !== 'Reemplazado'));
+  const grupos = {}, orden = [];
+  fs.forEach(f => { const g = f.area + ' · ' + corto(f.punto); if (!grupos[g]) { grupos[g] = []; orden.push(g); } grupos[g].push(f); });
+  $('grupos').innerHTML = (orden.map(g => {
+    const xs = grupos[g].slice().sort((x, y) => ORDEN[x.estado] - ORDEN[y.estado]);
+    return `<div class="grupo"><h3>${esc(g)}</h3>` + xs.map(f => {
+      const c = CLS[f.estado] || 'na';
+      const extra = f.estado === 'Pendiente' ? ' · vence ' + esc(f.vence) : (f.respuesta ? ' · ' + esc(f.respuesta) : '');
+      const et = f.estado === 'No aplica – vinculado' ? 'Vinculado' : f.estado;
+      const sugBtn = (f.estado === 'No puede' || f.estado === 'No confirmó') ? `<br><button class="bSug" data-id="${esc(f.id)}">💡 Sugerir reemplazo</button>` : '';
+      return `<div class="per e-${c}"><div><div class="n">${esc(f.hora)} · ${esc(f.persona)}</div>
+        ${f.obs ? `<div class="o">${esc(f.obs)}</div>` : ''}${f.nota ? `<div class="w">${esc(f.nota)}</div>` : ''}${sugBtn}</div>
+        <span class="chip c-${c}">${esc(et)}${extra}</span></div><div class="sugBox" data-for="${esc(f.id)}"></div>`;
+    }).join('') + '</div>';
+  }).join('')) || '<p class="muted">Nadie en este filtro.</p>';
+  enlazarSug_($('grupos'));
+}
+const AREAS_ORDEN = ['Mesa y Bar', 'Hotel', 'Cocina', 'Mantenimiento'];
+let sugAbiertas = 0;
+function enlazarSug_(root) {
+  root.querySelectorAll('.bSug').forEach(b => b.onclick = async () => {
+    const box = root.querySelector('.sugBox[data-for="' + b.dataset.id + '"]');
+    if (box.innerHTML) { box.innerHTML = ''; sugAbiertas = Math.max(0, sugAbiertas - 1); return; }
+    box.innerHTML = '<div class="sug">Buscando candidatos…</div>';
+    sugAbiertas++;
+    try {
+      const r = await run('sugerirReemplazo', clave, b.dataset.id);
+      box.innerHTML = `<div class="sug"><b>Para ${esc(r.persona)}</b> · ${esc(r.hora)} · ${esc(r.punto)}<br>
+        <span class="muted">Rol buscado: ${esc(r.rol)} · ${r.total} posibles, ${r.descartados} descartados (no pueden ese día o tienen novedad)</span>` +
+        (r.candidatos.length ? r.candidatos.map(c => `<div class="c"><b>${esc(c.nombre)}</b>
+          <span class="tag ${c.estado === 'si' ? 'si' : 'rev'}">${c.estado === 'si' ? 'Disponible' : 'Revisar'}</span>${c.coincide ? '<span class="tag rol">Mismo rol</span>' : ''}
+          <div class="t">${esc(c.rol || 'Sin rol registrado')}</div><div class="t">📅 ${esc(c.disp)}</div></div>`).join('')
+          : '<div class="c">No encontré candidatos libres para ese día.</div>') +
+        `<div class="muted" style="margin-top:6px">Solo es una sugerencia: confirma con la persona, cámbiala en el bosquejo o la grilla y vuelve a publicar.</div></div>`;
+    } catch (e) { box.innerHTML = '<div class="sug">' + esc(e.message) + '</div>'; }
   });
-  return n;
 }
 
-function normFecha_(s) {
-  const mm = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-  return mm ? pad_(+mm[1]) + '/' + pad_(+mm[2]) + '/' + mm[3] : '';
-}
-function horaIgual_(a, b) { return minutos_(a) === minutos_(b); }
 
-/** «18.25» (militar con cuartos) o «18:15» / «18:08» → minutos del día. -1 si no es válida. */
-function minutos_(s) {
-  s = String(s || '').trim();
-  let m = s.match(/^(\d{1,2})[.,](00|25|50|75|5)$/);
-  if (m) return (+m[1]) * 60 + ({ '00': 0, '25': 15, '5': 30, '50': 30, '75': 45 })[m[2]];
-  m = s.match(/^(\d{1,2})[:.h](\d{2})$/) || s.match(/^(\d{1,2})$/);
-  if (!m) return -1;
-  const h = +m[1], mi = m[2] ? +m[2] : 0;
-  return (h > 23 || mi > 59) ? -1 : h * 60 + mi;
-}
-/** Al cuarto más cercano. */
-function cuarto_(min) { return (Math.round(min / 15) * 15) % 1440; }
-/** 1095 → «18.25» */
-function decimal_(min) { return Math.floor(min / 60) + '.' + ['00', '25', '50', '75'][Math.floor((min % 60) / 15)]; }
-/** 1095 → «18:15» (formato que usa «Horas reales») */
-function hhmm_(min) { return Math.floor(min / 60) + ':' + pad_(min % 60); }
-
-function asegurarReloj_() {
-  const existe = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'relojCincoMin');
-  if (!existe) ScriptApp.newTrigger('relojCincoMin').timeBased().everyMinutes(5).create();
-}
-
-/* ───────────────────────── Pestañas nuevas ───────────────────────── */
-
-function hojaConf_() {
-  const ss = SpreadsheetApp.getActive();
-  let sh = ss.getSheetByName(CFG.HOJA_CONF);
-  if (sh && String(sh.getRange(1, COLS.length).getDisplayValue()) !== COLS[COLS.length - 1]) {
-    sh.getRange(1, 1, 1, COLS.length).setValues([COLS]).setFontWeight('bold').setBackground('#e8f0fe');
-    sh.getRange(2, COLS.length, sh.getMaxRows() - 1, 1).setNumberFormat('@');
-  }
-  if (!sh) {
-    sh = ss.insertSheet(CFG.HOJA_CONF);
-    sh.getRange(1, 1, sh.getMaxRows(), COLS.length).setNumberFormat('@');
-    sh.getRange(1, 1, 1, COLS.length).setValues([COLS]).setFontWeight('bold').setBackground('#e8f0fe');
-    sh.setFrozenRows(1);
-  }
-  return sh;
-}
-
-function hojaConfig_() {
-  const ss = SpreadsheetApp.getActive();
-  let sh = ss.getSheetByName(CFG.HOJA_CONFIG);
-  if (!sh) {
-    sh = ss.insertSheet(CFG.HOJA_CONFIG);
-    sh.getRange(1, 1, 50, 2).setNumberFormat('@');
-    sh.getRange(1, 1, 4, 2).setValues([
-      ['Ajuste', 'Valor'],
-      ['Pestaña del bosquejo', CFG.BOSQUEJO_DEFECTO],
-      ['Plazo de confirmación (minutos)', String(CFG.PLAZO_DEFECTO)],
-      ['Última fecha publicada', '']
-    ]);
-    sh.getRange(1, 1, 1, 2).setFontWeight('bold').setBackground('#e8f0fe');
-    sh.setColumnWidth(1, 240); sh.setColumnWidth(2, 280);
-  }
-  return sh;
-}
-
-function getConfig_(k) {
-  const v = hojaConfig_().getDataRange().getDisplayValues();
-  const r = v.find(x => String(x[0]).trim() === k);
-  return r ? String(r[1]).trim() : '';
-}
-
-function setConfig_(k, val) {
-  const sh = hojaConfig_();
-  const v = sh.getDataRange().getDisplayValues();
-  const i = v.findIndex(x => String(x[0]).trim() === k);
-  if (i >= 0) sh.getRange(i + 1, 2).setValue(val);
-  else sh.appendRow([k, val]);
-}
-
-function leerFilas_(sh) {
-  const n = sh.getLastRow() - 1;
-  if (n < 1) return [];
-  return sh.getRange(2, 1, n, COLS.length).getDisplayValues()
-    .map((v, i) => ({ fila: i + 2, v }))
-    .filter(f => f.v[C['ID']]);
-}
-
-/* ───────────────────────── Utilidades ───────────────────────── */
-
-function sinTildes_(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
-function tokens_(s) { return sinTildes_(s).replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(x => x.length > 1 && !STOP.has(x)); }
-/** Clave para nombres que no cruzan con la Planta: palabras ordenadas, sin tildes. */
-function claveNombre_(s) { return 'N:' + tokens_(s).sort().join(' '); }
-function unicos_(arr) { return arr.filter((x, i) => x && arr.indexOf(x) === i); }
-function pad_(n) { return String(n).padStart(2, '0'); }
-function fmt_(d) { return Utilities.formatDate(d, CFG.TZ, CFG.FMT); }
-function parse_(s) { return Utilities.parseDate(s, CFG.TZ, CFG.FMT); }
-function fechaLarga_(k) {
-  const [y, m, d] = k.split('-').map(Number);
-  const dow = new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay();
-  return DIAS[dow] + ' ' + d + ' de ' + NOMBRE_MES[m];
-}
-function sha_(s) {
-  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
-    .map(b => ('0' + (b & 0xff).toString(16)).slice(-2)).join('');
-}
-function claveOk_(clave) {
-  const h = PropertiesService.getScriptProperties().getProperty('CLAVE_ADMIN_SHA256');
-  return !!h && !!clave && sha_(String(clave)) === h;
-}
-
-/** Ejecútala una vez desde el editor para autorizar y crear las pestañas Confirmaciones y Config. */
-function configurar() {
-  hojaConf_();
-  hojaConfig_();
-  hojaSal_();
-  hojaLid_();
-  if (!getConfig_('Pestaña de la grilla')) setConfig_('Pestaña de la grilla', CFG.GRILLA_DEFECTO);
-  if (!getConfig_('Correo de avisos')) setConfig_('Correo de avisos', Session.getEffectiveUser().getEmail());
-  MailApp.getRemainingDailyQuota(); // pide el permiso de enviar correos
-  asegurarReloj_();
-}
+if (VISTA === 'admin') initAdmin(); else if (VISTA === 'lider') initLider(); else if (VISTA === 'porteria') initPorteria(); else initPersonal();
+</script>
+</body>
+</html>
