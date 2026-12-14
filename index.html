@@ -114,6 +114,7 @@
   <h1>Programación ATC</h1>
   <p id="sub">Antioquia Trópical Club</p>
 </header>
+<div id="avisos" class="hidden" style="background:#fff3e0;border-bottom:2px solid #f0b357;color:#7a4a00;padding:10px 16px;font-weight:600"></div>
 <main>
 
 <!-- ═════════ PERSONAL ═════════ -->
@@ -592,6 +593,15 @@ function enlazarSug_(root) {
 }
 
 
+async function cargarAvisos() {
+  try {
+    const a = await run('avisos', VISTA);
+    const box = $('avisos');
+    box.innerHTML = a.map(t => '<div style="max-width:720px;margin:0 auto;padding:2px 0">📢 ' + esc(t) + '</div>').join('');
+    box.classList.toggle('hidden', !a.length);
+  } catch (e) {}
+}
+cargarAvisos(); setInterval(cargarAvisos, 300000);
 if (VISTA === 'admin') initAdmin(); else if (VISTA === 'lider') initLider(); else if (VISTA === 'porteria') initPorteria(); else initPersonal();
 </script>
 </body>
