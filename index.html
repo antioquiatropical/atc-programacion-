@@ -688,7 +688,7 @@ function pintarDisp_() {
   if (d.dowHoy === 4) h += `<div class="aviso a-amb">⏰ Hoy jueves es el último día para marcar este fin de semana (hasta las 11:59 p. m.).</div>`;
   else if (d.dowHoy === 5 || d.dowHoy === 6) h += `<div class="aviso a-gris">🔒 Este fin de semana ya cerró. Si algo cambia, avísale a la Dirección. Las semanas siguientes siguen abiertas.</div>`;
   h += `<p class="muted" style="margin:8px 0 0">Toca un día: ✓ Disponible → ✕ No disponible → sin marcar. Luego toca «Guardar esta semana».</p></div>`;
-  const lunes = d.dias.filter(x => x.dow === 1).map(x => x.k);
+  const lunes = d.dias.filter(x => x.dow === 1).map(x => x.k).filter(lk => dDias(lk).some(x => !x.bloq));
   const visibles = dMas ? lunes : lunes.slice(0, 2);
   visibles.forEach((lk, wi) => {
     const ds = dDias(lk);
