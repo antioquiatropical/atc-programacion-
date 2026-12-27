@@ -107,6 +107,37 @@
   .bLote { width:100%; border:0; background:var(--verde); color:#fff; border-radius:10px; padding:12px; font-weight:700; margin:8px 0; cursor:pointer; }
   .okmsg { background:var(--verde2); color:var(--verde); border-radius:10px; padding:10px; font-weight:600; margin:8px 0; }
   .hidden { display:none; }
+  /* Disponibilidad */
+  .ptabs { display:flex; gap:6px; margin-bottom:12px; }
+  .ptabs button { flex:1; border:1px solid var(--borde); background:#fff; border-radius:10px; padding:10px; font-weight:600; cursor:pointer; }
+  .ptabs button.act { background:#f3e8fd; border-color:#6b2fb3; color:#6b2fb3; }
+  .dmes { font-size:16px; font-weight:700; margin:18px 0 8px; padding:8px 12px; border-radius:10px; background:#6b2fb3; color:#fff; }
+  .dsem { background:#fff; border:1px solid var(--borde); border-radius:12px; padding:10px; margin-bottom:10px; }
+  .dwk { display:flex; justify-content:space-between; align-items:center; font-size:14px; margin-bottom:6px; }
+  .dest { font-size:12px; font-weight:600; padding:2px 8px; border-radius:10px; }
+  .dest.g { background:var(--verde2); color:var(--verde); } .dest.p { background:var(--ambar2); color:var(--ambar); }
+  .dgrid { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; }
+  .dc { border:1px solid #c4c7c5; border-radius:10px; background:#fff; padding:6px 2px; text-align:center; min-height:70px; font-size:11px; cursor:pointer; }
+  .dc .d { color:var(--gris); text-transform:capitalize; } .dc .n { font-size:17px; font-weight:700; margin:2px 0; } .dc .e { font-size:15px; }
+  .dc.fin { border-color:#6b2fb3; }
+  .dc.si { background:var(--verde); border-color:var(--verde); color:#fff; } .dc.si .d { color:#fff; }
+  .dc.no { background:var(--rojo); border-color:var(--rojo); color:#fff; } .dc.no .d { color:#fff; }
+  .dc.lk { background:var(--gris2); opacity:.6; cursor:default; }
+  .dacc { display:flex; gap:6px; margin-top:10px; }
+  .dacc button { flex:1; padding:10px 4px; border-radius:8px; font-size:13px; font-weight:600; border:1px solid #c4c7c5; background:#fff; cursor:pointer; }
+  .dacc .bs { border-color:var(--verde); color:var(--verde); background:var(--verde2); }
+  .dacc .bn { border-color:var(--rojo); color:var(--rojo); background:var(--rojo2); } .dacc .bl { color:var(--gris); }
+  .dguard { width:100%; margin-top:8px; padding:12px; border-radius:10px; border:0; background:#6b2fb3; color:#fff; font-size:15px; font-weight:700; cursor:pointer; }
+  .dguard.listo { background:var(--verde2); color:var(--verde); }
+  .dnotas input { width:100%; font-size:14px; padding:8px; border:1px solid var(--borde); border-radius:8px; margin-top:6px; }
+  .dtoast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#202124; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; z-index:99; }
+  .dtab { width:100%; border-collapse:collapse; font-size:13px; background:#fff; }
+  .dtab th, .dtab td { border:1px solid var(--borde); padding:4px; text-align:center; }
+  .dtab td.nm { text-align:left; } .dtab td.nm small { display:block; color:var(--gris); font-size:11px; }
+  .dtab td.si { background:var(--verde2); color:var(--verde); font-weight:700; cursor:pointer; }
+  .dtab td.no { background:var(--rojo2); color:var(--rojo); font-weight:700; cursor:pointer; }
+  .dtab td.vac { color:#bbb; cursor:pointer; }
+  .dwrap { overflow-x:auto; }
 </style>
 </head>
 <body>
@@ -119,6 +150,9 @@
 
 <!-- ═════════ PERSONAL ═════════ -->
 <section id="vPersonal" class="hidden">
+  <div class="ptabs"><button id="pTurno" class="act">Mi turno</button><button id="pDisp">Mi disponibilidad</button></div>
+  <div id="vDisp" class="hidden"></div>
+  <div id="vTurno">
   <div id="vLista">
     <div id="dias" class="dias"></div>
     <h2 id="titDia" class="titdia"></h2>
@@ -127,6 +161,7 @@
     <div id="lista"></div>
   </div>
   <div id="tar"></div>
+  </div>
 </section>
 
 <!-- ═════════ ADMIN ═════════ -->
@@ -138,8 +173,9 @@
     <p id="loginErr" class="muted"></p>
   </div>
   <div id="tab" class="hidden">
-    <div class="tabs"><button id="tConf" class="act">Confirmaciones</button><button id="tSal">Salidas</button></div>
+    <div class="tabs"><button id="tConf" class="act">Confirmaciones</button><button id="tSal">Salidas</button><button id="tDisp">Disponibilidad</button></div>
     <div id="panSal" class="hidden"></div>
+    <div id="panDisp" class="hidden"></div>
     <div id="panConf">
     <select id="fecha"></select>
     <div id="tiempo" class="muted" style="margin-top:8px"></div>
@@ -201,6 +237,9 @@ let tReloj = null, offset = 0, datos = null;
 const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
 function initPersonal() {
   $('vPersonal').classList.remove('hidden');
+  $('pTurno').onclick = () => { if (!salirDisp_()) return; $('pTurno').classList.add('act'); $('pDisp').classList.remove('act'); $('vTurno').classList.remove('hidden'); $('vDisp').classList.add('hidden'); };
+  $('pDisp').onclick = () => { $('pDisp').classList.add('act'); $('pTurno').classList.remove('act'); $('vDisp').classList.remove('hidden'); $('vTurno').classList.add('hidden'); abrirDisp_(); };
+  if (location.hash === '#disponibilidad') $('pDisp').click();
   $('q').addEventListener('input', pintarLista);
   cargarLista('');
 }
@@ -475,8 +514,10 @@ async function initLider() {
 function initAdmin() {
   $('vAdmin').classList.remove('hidden');
   panelSal = $('panSal');
-  $('tConf').onclick = () => { $('tConf').classList.add('act'); $('tSal').classList.remove('act'); $('panConf').classList.remove('hidden'); $('panSal').classList.add('hidden'); };
-  $('tSal').onclick = () => { $('tSal').classList.add('act'); $('tConf').classList.remove('act'); $('panSal').classList.remove('hidden'); $('panConf').classList.add('hidden'); credSal = { tipo: 'admin', clave }; cargarSalidas(''); };
+  const tabAdm = t => { ['Conf','Sal','Disp'].forEach(x => { $('t' + x).classList.toggle('act', x === t); $('pan' + x).classList.toggle('hidden', x !== t); }); };
+  $('tConf').onclick = () => tabAdm('Conf');
+  $('tSal').onclick = () => { tabAdm('Sal'); credSal = { tipo: 'admin', clave }; cargarSalidas(''); };
+  $('tDisp').onclick = () => { tabAdm('Disp'); cargarDispAdm(''); };
   $('sub').textContent = 'Tablero de Dirección';
   try { clave = sessionStorage.getItem('atcClave') || ''; } catch (e) {}
   $('entrar').onclick = () => { clave = $('clave').value; cargar(); };
@@ -565,7 +606,7 @@ function pintarLista_() {
       const et = f.estado === 'No aplica – vinculado' ? 'Vinculado' : f.estado;
       const sugBtn = (f.estado === 'No puede' || f.estado === 'No confirmó') ? `<br><button class="bSug" data-id="${esc(f.id)}">💡 Sugerir reemplazo</button>` : '';
       return `<div class="per e-${c}"><div><div class="n">${esc(f.hora)} · ${esc(f.persona)}</div>
-        ${f.obs ? `<div class="o">${esc(f.obs)}</div>` : ''}${f.nota ? `<div class="w">${esc(f.nota)}</div>` : ''}${sugBtn}</div>
+        ${f.obs ? `<div class="o">${esc(f.obs)}</div>` : ''}${f.nota ? `<div class="w">${esc(f.nota)}</div>` : ''}${f.disp === 'no' ? '<div class="w" style="color:var(--rojo)">⚠️ Marcó No disponible en la app</div>' : ''}${sugBtn}</div>
         <span class="chip c-${c}">${esc(et)}${extra}</span></div><div class="sugBox" data-for="${esc(f.id)}"></div>`;
     }).join('') + '</div>';
   }).join('')) || '<p class="muted">Nadie en este filtro.</p>';
@@ -591,6 +632,124 @@ function enlazarSug_(root) {
     } catch (e) { box.innerHTML = '<div class="sug">' + esc(e.message) + '</div>'; }
   });
 }
+
+/* ───── Mi disponibilidad (personal) ───── */
+const DSEM = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const DMES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+let dNombres = null, dDatos = null, dMarcas = {}, dSucias = {}, dGuard = {}, dMas = false;
+const dParse = k => { const [y, m, d] = k.split('-').map(Number); return { y, m, d }; };
+const dSucia = () => Object.keys(dSucias).some(k => dSucias[k]);
+function salirDisp_() { return !dSucia() || confirm('Tienes semanas sin guardar. Si sales, se pierden esos cambios.\n\n¿Salir sin guardar?') && (dSucias = {}, true); }
+window.addEventListener('beforeunload', e => { if (dSucia()) { e.preventDefault(); e.returnValue = ''; } });
+function dToast(t) { const o = document.createElement('div'); o.className = 'dtoast'; o.textContent = t; document.body.appendChild(o); setTimeout(() => o.remove(), 1800); }
+async function abrirDisp_() {
+  if (dDatos) { pintarDisp_(); return; }
+  $('vDisp').innerHTML = `<div class="card"><b>Busca tu nombre</b><p class="muted" style="margin:4px 0 10px">Escribe tu nombre o apellido y tócalo para marcar tus días.</p>
+    <input id="dq" type="text" autocomplete="off" placeholder="Ej.: Brayan, Sierra…"><div id="dres" class="lista"></div></div>`;
+  $('dq').addEventListener('input', dBuscar);
+  if (!dNombres) { $('dres').innerHTML = '<p class="muted">Cargando…</p>'; try { dNombres = await run('dispPersonas'); $('dres').innerHTML = ''; dBuscar(); } catch (e) { $('dres').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; } }
+}
+function dBuscar() {
+  const q = norm($('dq').value); if (!dNombres) return;
+  if (!q.length || $('dq').value.trim().length < 2) { $('dres').innerHTML = ''; return; }
+  const l = dNombres.filter(n => { const t = norm(n); return q.every(x => t.some(y => y.startsWith(x))); });
+  $('dres').innerHTML = l.length ? l.map(n => `<button data-n="${esc(n)}">${esc(n)}</button>`).join('') : '<p class="muted">No apareces. Avísale a la Dirección.</p>';
+  $('dres').querySelectorAll('button').forEach(b => b.onclick = () => dElegir(b.dataset.n));
+}
+async function dElegir(n) {
+  $('vDisp').innerHTML = '<p class="muted">Cargando tus días…</p>';
+  try { dCargar(await run('dispMia', n)); } catch (e) { $('vDisp').innerHTML = '<div class="card">' + esc(e.message) + '</div>'; }
+}
+function dCargar(d) {
+  dDatos = d; dMarcas = {}; dSucias = {};
+  d.dias.forEach(x => { if (x.e) dMarcas[x.k] = { e: x.e, n: x.n }; });
+  dGuard = {}; d.dias.forEach(x => { if (x.e) dGuard[dLunes(x.k)] = true; });
+  pintarDisp_();
+}
+const dLunes = k => { const p = dParse(k); const dow = new Date(Date.UTC(p.y, p.m - 1, p.d, 12)).getUTCDay(); return sumarK(k, -((dow + 6) % 7)); };
+const dDias = lk => { const i = dDatos.dias.findIndex(x => x.k === lk); return dDatos.dias.slice(i, i + 7); };
+function dCambiar() { if (!salirDisp_()) return; dDatos = null; abrirDisp_(); }
+function dCiclo(k, lk) { const m = dMarcas[k] || {}; m.e = !m.e ? 'si' : m.e === 'si' ? 'no' : ''; dMarcas[k] = m; dSucias[lk] = true; pintarDisp_(); }
+function dToda(lk, v) { dDias(lk).forEach(x => { if (x.bloq) return; if (v) { dMarcas[x.k] = Object.assign(dMarcas[x.k] || {}, { e: v }); } else delete dMarcas[x.k]; }); dSucias[lk] = true; pintarDisp_(); }
+async function dGuardar(lk, btn) {
+  const m = {}; dDias(lk).forEach(x => { if (!x.bloq) m[x.k] = dMarcas[x.k] || { e: '' }; });
+  btn.disabled = true; btn.textContent = 'Guardando…';
+  try {
+    const d = await run('dispGuardar', dDatos.nombre, lk, m);
+    const pend = {}; Object.keys(dSucias).forEach(w => { if (w !== lk && dSucias[w]) pend[w] = true; });
+    const keep = {}; Object.keys(pend).forEach(w => dDias(w).forEach(x => { if (dMarcas[x.k]) keep[x.k] = dMarcas[x.k]; }));
+    dCargar(d); Object.assign(dMarcas, keep); dSucias = pend; dGuard[lk] = true;
+    pintarDisp_(); dToast('✓ Disponibilidad de la semana guardada');
+  } catch (e) { alert(e.message); btn.disabled = false; btn.textContent = 'Guardar esta semana'; }
+}
+function pintarDisp_() {
+  const d = dDatos; if (!d) return;
+  let h = `<div class="card" style="margin-top:0"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">${esc(d.nombre)}</b><button class="btn" style="width:auto;padding:6px 10px;background:none;color:#6b2fb3;font-size:14px" id="dNo">No soy yo</button></div>`;
+  if (d.dowHoy === 4) h += `<div class="aviso a-amb">⏰ Hoy jueves es el último día para marcar este fin de semana (hasta las 11:59 p. m.).</div>`;
+  else if (d.dowHoy === 5 || d.dowHoy === 6) h += `<div class="aviso a-gris">🔒 Este fin de semana ya cerró. Si algo cambia, avísale a la Dirección. Las semanas siguientes siguen abiertas.</div>`;
+  h += `<p class="muted" style="margin:8px 0 0">Toca un día: ✓ Disponible → ✕ No disponible → sin marcar. Luego toca «Guardar esta semana».</p></div>`;
+  const lunes = d.dias.filter(x => x.dow === 1).map(x => x.k);
+  const visibles = dMas ? lunes : lunes.slice(0, 2);
+  visibles.forEach((lk, wi) => {
+    const ds = dDias(lk);
+    const uno = ds.find(x => dParse(x.k).d === 1);
+    if (wi === 0 || uno) { const r0 = dParse(ds[0].k), r = dParse(uno ? uno.k : ds[0].k); h += `<div class="dmes">${wi === 0 && uno && r0.m !== r.m ? cap(DMES[r0.m - 1]) + ' – ' : ''}${cap(DMES[r.m - 1])} ${r.y}</div>`; }
+    const a = dParse(ds[0].k), b = dParse(ds[6].k), abierta = ds.some(x => !x.bloq);
+    const est = dSucias[lk] ? '<span class="dest p">Sin guardar</span>' : (dGuard[lk] ? '<span class="dest g">✓ Guardada</span>' : '');
+    h += `<div class="dsem"><div class="dwk"><b>${a.d} ${DMES[a.m - 1].slice(0, 3)} – ${b.d} ${DMES[b.m - 1].slice(0, 3)}</b>${est}</div><div class="dgrid">`;
+    let notas = '';
+    ds.forEach(x => {
+      const e = (dMarcas[x.k] || {}).e || '', fin = x.dow === 0 || x.dow >= 5;
+      h += `<button class="dc ${fin ? 'fin' : ''} ${e} ${x.bloq ? 'lk' : ''}" ${x.bloq ? 'disabled' : ''} data-k="${x.k}" data-l="${lk}"><div class="d">${DSEM[x.dow].slice(0, 3)}</div><div class="n">${dParse(x.k).d}</div><div class="e">${x.bloq ? '🔒' : e === 'si' ? '✓' : e === 'no' ? '✕' : '·'}</div></button>`;
+      if (e === 'si' && !x.bloq) notas += `<input data-k="${x.k}" data-l="${lk}" maxlength="120" placeholder="Nota ${DSEM[x.dow]} ${dParse(x.k).d} (opcional): ej. solo en la mañana" value="${esc((dMarcas[x.k] || {}).n || '')}">`;
+    });
+    h += `</div>${notas ? '<div class="dnotas">' + notas + '</div>' : ''}`;
+    if (abierta) h += `<div class="dacc"><button class="bs" data-t="si" data-l="${lk}">✓ Toda disponible</button><button class="bn" data-t="no" data-l="${lk}">✕ Toda no</button><button class="bl" data-t="" data-l="${lk}">↺ Limpiar</button></div>
+      <button class="dguard ${dGuard[lk] && !dSucias[lk] ? 'listo' : ''}" data-g="${lk}">${dGuard[lk] && !dSucias[lk] ? '✓ Semana guardada' : 'Guardar esta semana'}</button>`;
+    h += `</div>`;
+  });
+  if (!dMas && lunes.length > 2) h += `<button class="btn" id="dMasB" style="background:#f3e8fd;color:#6b2fb3">Ver más semanas</button>`;
+  $('vDisp').innerHTML = h;
+  $('dNo').onclick = dCambiar;
+  if ($('dMasB')) $('dMasB').onclick = () => { dMas = true; pintarDisp_(); };
+  $('vDisp').querySelectorAll('.dc:not(.lk)').forEach(b => b.onclick = () => dCiclo(b.dataset.k, b.dataset.l));
+  $('vDisp').querySelectorAll('.dacc button').forEach(b => b.onclick = () => dToda(b.dataset.l, b.dataset.t));
+  $('vDisp').querySelectorAll('.dguard').forEach(b => b.onclick = () => dGuardar(b.dataset.g, b));
+  $('vDisp').querySelectorAll('.dnotas input').forEach(i => i.oninput = () => { (dMarcas[i.dataset.k] = dMarcas[i.dataset.k] || {}).n = i.value; if (!dSucias[i.dataset.l]) { dSucias[i.dataset.l] = true; const s = i.closest('.dsem').querySelector('.dwk span'); if (s) { s.className = 'dest p'; s.textContent = 'Sin guardar'; } else i.closest('.dsem').querySelector('.dwk').insertAdjacentHTML('beforeend', '<span class="dest p">Sin guardar</span>'); const g = i.closest('.dsem').querySelector('.dguard'); g.classList.remove('listo'); g.textContent = 'Guardar esta semana'; } });
+}
+
+/* ───── Disponibilidad (tablero de Manuel) ───── */
+let dAdmLunes = '';
+async function cargarDispAdm(lk) {
+  $('panDisp').innerHTML = '<p class="muted">Cargando disponibilidad…</p>';
+  try { pintarDispAdm(await run('dispTablero', clave, lk)); } catch (e) { $('panDisp').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; }
+}
+function pintarDispAdm(d) {
+  dAdmLunes = d.lunes;
+  const P = k => dParse(k), ant = sumarK(d.lunes, -7), sig = sumarK(d.lunes, 7);
+  let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+    <button class="btn" style="width:auto;padding:8px 14px" id="daA">‹</button><b>Semana ${P(d.dias[0]).d}/${P(d.dias[0]).m} – ${P(d.dias[6]).d}/${P(d.dias[6]).m}</b>
+    <button class="btn" style="width:auto;padding:8px 14px" id="daS" ${sig > d.hasta ? 'disabled' : ''}>›</button></div>
+    <p class="muted">Solo cuenta lo que guardaron. Toca una celda para cambiarla (✓ → ✕ → vacío); queda como «Manuel (Dirección)». La columna «Base» es la pestaña «Disponibilidad».</p>
+    <input id="daQ" type="text" placeholder="Filtrar por nombre" style="margin:6px 0"><div class="dwrap"><table class="dtab"><tr><th>Persona</th>` +
+    d.dias.map((k, i) => `<th>${DSEM[(i + 1) % 7].slice(0, 3)}<br>${P(k).d}${d.corte[i] === 'corte' ? '<br>🔒' : ''}</th>`).join('') + '</tr>';
+  h += `<tr><td class="nm"><b>Disponibles</b><small>de ${d.total} temporales</small></td>` + d.cuenta.map(c => `<td><b style="color:var(--verde)">${c.si}</b><br><small style="color:var(--rojo)">${c.no} no</small></td>`).join('') + '</tr>';
+  d.personas.forEach(p => {
+    h += `<tr data-n="${esc(norm(p.nombre).join(' '))}"><td class="nm">${esc(p.nombre)}<small>${esc(p.area)}${p.base ? ' · Base: ' + esc(p.base) : ''}</small></td>` +
+      p.d.map((x, i) => `<td class="${x ? x.e : 'vac'}" data-p="${esc(p.nombre)}" data-k="${d.dias[i]}" data-e="${x ? x.e : ''}" title="${x ? esc((x.n ? x.n + ' · ' : '') + x.q + ' ' + x.h) : 'Sin respuesta'}">${x ? (x.e === 'si' ? '✓' : '✕') + (x.n ? '*' : '') : '·'}</td>`).join('') + '</tr>';
+  });
+  h += '</table></div><p class="muted">* = tiene nota (mantén el dedo o pasa el mouse para verla).</p>';
+  $('panDisp').innerHTML = h;
+  $('daA').onclick = () => cargarDispAdm(ant);
+  $('daS').onclick = () => cargarDispAdm(sig);
+  $('daQ').oninput = () => { const q = norm($('daQ').value); $('panDisp').querySelectorAll('tr[data-n]').forEach(r => r.style.display = q.every(x => r.dataset.n.includes(x)) ? '' : 'none'); };
+  $('panDisp').querySelectorAll('td[data-p]').forEach(td => td.onclick = async () => {
+    const nx = td.dataset.e === '' ? 'si' : td.dataset.e === 'si' ? 'no' : '';
+    if (!confirm(td.dataset.p + ' · ' + td.dataset.k + '\n\nCambiar a: ' + (nx === 'si' ? 'Disponible' : nx === 'no' ? 'No disponible' : 'Sin marcar') + '?')) return;
+    try { pintarDispAdm(await run('dispAdmin', clave, td.dataset.p, td.dataset.k, nx, '')); } catch (e) { alert(e.message); }
+  });
+}
+function sumarK(k, n) { const p = dParse(k); const t = new Date(Date.UTC(p.y, p.m - 1, p.d + n, 12)); return t.getUTCFullYear() + '-' + String(t.getUTCMonth() + 1).padStart(2, '0') + '-' + String(t.getUTCDate()).padStart(2, '0'); }
 
 
 async function cargarAvisos() {
