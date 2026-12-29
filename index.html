@@ -131,13 +131,32 @@
   .dguard.listo { background:var(--verde2); color:var(--verde); }
   .dnotas input { width:100%; font-size:14px; padding:8px; border:1px solid var(--borde); border-radius:8px; margin-top:6px; }
   .dtoast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:#202124; color:#fff; padding:10px 16px; border-radius:20px; font-size:14px; z-index:99; }
-  .dtab { width:100%; border-collapse:collapse; font-size:13px; background:#fff; }
-  .dtab th, .dtab td { border:1px solid var(--borde); padding:4px; text-align:center; }
-  .dtab td.nm { text-align:left; } .dtab td.nm small { display:block; color:var(--gris); font-size:11px; }
-  .dtab td.si { background:var(--verde2); color:var(--verde); font-weight:700; cursor:pointer; }
-  .dtab td.no { background:var(--rojo2); color:var(--rojo); font-weight:700; cursor:pointer; }
-  .dtab td.vac { color:#bbb; cursor:pointer; }
-  .dwrap { overflow-x:auto; }
+  .dwrap { max-height:72vh; overflow:auto; border:1px solid var(--borde); border-radius:12px; background:#fff; }
+  .dtab { width:100%; table-layout:fixed; border-collapse:separate; border-spacing:0; font-size:13px; font-variant-numeric:tabular-nums; }
+  .dtab col.cn { width:40%; }
+  .dtab th, .dtab td { border-bottom:1px solid #ececec; padding:0; text-align:center; vertical-align:middle; height:42px; }
+  .dtab thead th { position:sticky; top:0; z-index:2; background:#fff; height:auto; padding:8px 0 6px; border-bottom:2px solid var(--borde); vertical-align:top; }
+  .dtab thead th.lk { background:#f6f6f7; }
+  .dtab th .dd { display:block; font-size:11px; line-height:14px; color:var(--gris); font-weight:500; text-transform:capitalize; }
+  .dtab th .dn { display:block; font-size:16px; line-height:20px; font-weight:700; color:#202124; }
+  .dtab th.fin .dd, .dtab th.fin .dn { color:#6b2fb3; }
+  .dtab th .ds { display:block; font-size:13px; line-height:18px; font-weight:700; color:var(--verde); margin-top:4px; }
+  .dtab th .dx { display:block; font-size:11px; line-height:14px; font-weight:600; color:var(--rojo); }
+  .dtab th.cn { text-align:left; padding-left:10px; } .dtab th.cn .dd { text-transform:none; }
+  .dtab th.cn .dn { font-size:14px; } .dtab th.cn .ds, .dtab th.cn .dx { font-weight:500; }
+  .dtab td.nm { text-align:left; padding:0 4px 0 8px; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; color:#202124; }
+  .dtab td.nm::before { content:'▸'; display:inline-block; width:14px; color:#6b2fb3; }
+  .dtab tr.abierto td.nm::before { content:'▾'; }
+  .dtab td.dc2 { cursor:pointer; }
+  .mk { display:inline-flex; width:24px; height:24px; border-radius:50%; align-items:center; justify-content:center; font-size:13px; font-weight:700; position:relative; color:#c4c7c5; }
+  td.x-si .mk { background:var(--verde); color:#fff; } td.x-no .mk { background:var(--rojo); color:#fff; }
+  .mk.nt::after { content:''; position:absolute; top:-2px; right:-3px; width:9px; height:9px; border-radius:50%; background:#6b2fb3; border:2px solid #fff; }
+  .dtab td.ddet { text-align:left; background:#f8f5fc; padding:10px 12px 12px 24px; white-space:normal; height:auto; font-size:13px; line-height:1.45; }
+  .ddet .dl { margin:3px 0; } .ddet .dl b { color:#6b2fb3; } .ddet .dq { color:var(--gris); font-size:12px; }
+  .dtab td.dsep { text-align:left; background:var(--gris2); color:var(--gris); font-size:12px; font-weight:600; padding:6px 10px; height:auto; }
+  .dleg { display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-size:12px; color:var(--gris); margin:8px 0 0; }
+  .dleg .mk { width:18px; height:18px; font-size:10px; margin-right:4px; vertical-align:middle; }
+  .dro td.dc2 { cursor:default; }
 </style>
 </head>
 <body>
@@ -738,19 +757,37 @@ function pintarDispAdm(d) {
   let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
     <button class="btn" style="width:auto;padding:8px 14px" data-nav="a">‹</button><b>Semana ${P(d.dias[0]).d}/${P(d.dias[0]).m} – ${P(d.dias[6]).d}/${P(d.dias[6]).m}</b>
     <button class="btn" style="width:auto;padding:8px 14px" data-nav="s" ${sig > d.hasta ? 'disabled' : ''}>›</button></div>
-    <p class="muted">${ro ? 'Solo lectura. Solo cuenta lo que el personal guardó en la app. «Base» es la disponibilidad general registrada por la Dirección.' : 'Solo cuenta lo que guardaron. Toca una celda para cambiarla (✓ → ✕ → vacío); queda como «Manuel (Dirección)». La columna «Base» es la pestaña «Disponibilidad».'}</p>
-    <input data-q="1" type="text" placeholder="Buscar por nombre" style="margin:6px 0"><div class="dwrap"><table class="dtab"><tr><th>Persona</th>` +
-    d.dias.map((k, i) => `<th>${DSEM[(i + 1) % 7].slice(0, 3)}<br>${P(k).d}${d.corte[i] === 'corte' ? '<br>🔒' : ''}</th>`).join('') + '</tr>';
-  h += `<tr><td class="nm"><b>Disponibles</b><small>de ${d.total} temporales</small></td>` + d.cuenta.map(c => `<td><b style="color:var(--verde)">${c.si}</b><br><small style="color:var(--rojo)">${c.no} no</small></td>`).join('') + '</tr>';
-  d.personas.forEach(p => {
-    h += `<tr data-n="${esc(norm(p.nombre).join(' '))}"><td class="nm">${esc(p.nombre)}<small>${esc(p.area)}${p.base ? ' · Base: ' + esc(p.base) : ''}</small></td>` +
-      p.d.map((x, i) => `<td class="${x ? x.e : 'vac'}" data-p="${esc(p.nombre)}" data-k="${d.dias[i]}" data-e="${x ? x.e : ''}" title="${x ? esc((x.n ? x.n + ' · ' : '') + x.q + ' ' + x.h) : 'Sin respuesta'}">${x ? (x.e === 'si' ? '✓' : '✕') + (x.n ? '*' : '') : '·'}</td>`).join('') + '</tr>';
+    <p class="muted">${ro ? 'Solo lectura. Solo cuenta lo que el personal guardó en la app. Toca el nombre para ver la base y las notas.' : 'Solo cuenta lo que guardaron. Toca una casilla para cambiarla (✓ → ✕ → vacío); queda como «Manuel (Dirección)».'}</p>
+    <input data-q="1" type="text" placeholder="Buscar por nombre" style="margin:6px 0 10px"><div class="dwrap"><table class="dtab"><colgroup><col class="cn">${'<col>'.repeat(7)}</colgroup><thead><tr>
+    <th class="cn"><span class="dd">${d.total} temporales</span><span class="dn">Persona</span><span class="ds">✓ disponibles</span><span class="dx">✕ no</span></th>` +
+    d.dias.map((k, i) => `<th class="${i >= 4 ? 'fin' : ''} ${d.corte[i] ? 'lk' : ''}" title="${d.corte[i] === 'corte' ? 'Cerrado para el personal' : ''}"><span class="dd">${DSEM[(i + 1) % 7].slice(0, 3)}</span><span class="dn">${P(k).d}</span><span class="ds">${d.cuenta[i].si}</span><span class="dx">${d.cuenta[i].no}</span></th>`).join('') + '</tr></thead><tbody>';
+  const marco = p => p.d.filter(Boolean).length;
+  const orden = d.personas.map((p, pi) => ({ p, pi })).sort((a, b) => (marco(b.p) > 0) - (marco(a.p) > 0) || a.p.nombre.localeCompare(b.p.nombre, 'es'));
+  const conResp = orden.filter(o => marco(o.p) > 0).length;
+  let sep = false;
+  orden.forEach(({ p, pi }, idx) => {
+    if (idx === 0 && conResp) h += `<tr data-sep="1"><td class="dsep" colspan="8">Ya marcaron esta semana (${conResp})</td></tr>`;
+    if (!sep && !marco(p)) { sep = true; h += `<tr data-sep="1"><td class="dsep" colspan="8">Sin respuesta esta semana (${orden.length - conResp})</td></tr>`; }
+    const fil = esc(norm(p.nombre).join(' '));
+    h += `<tr data-n="${fil}"><td class="nm" data-pi="${pi}" title="${esc(p.nombre)}">${esc(p.nombre)}</td>` +
+      p.d.map((x, i) => `<td class="dc2 x-${x ? x.e : 'vac'}" data-p="${esc(p.nombre)}" data-k="${d.dias[i]}" data-e="${x ? x.e : ''}"><span class="mk ${x && x.n ? 'nt' : ''}">${x ? (x.e === 'si' ? '✓' : '✕') : '·'}</span></td>`).join('') + '</tr>';
+    const dias = p.d.map((x, i) => x ? `<div class="dl"><b>${DSEM[(i + 1) % 7].slice(0, 3)} ${P(d.dias[i]).d}:</b> ${x.e === 'si' ? '✓ Disponible' : '✕ No disponible'}${x.n ? ' · «' + esc(x.n) + '»' : ''} <span class="dq">(${esc(x.q)} ${esc(String(x.h || '').slice(5, 16).replace(/^(\d\d)-(\d\d)/, '$2/$1'))})</span></div>` : '').join('');
+    h += `<tr class="hidden" data-n="${fil}" data-det="${pi}"><td class="ddet" colspan="8">
+      <div class="dl"><b>Área:</b> ${esc(p.area || '—')}</div>
+      <div class="dl"><b>Base:</b> ${p.base ? esc(p.base) : '<span class="dq">sin datos en la pestaña «Disponibilidad»</span>'}</div>
+      ${dias || '<div class="dl dq">No ha marcado ningún día de esta semana.</div>'}</td></tr>`;
   });
-  h += '</table></div><p class="muted">* = tiene nota (mantén el dedo o pasa el mouse para verla).</p>';
+  h += `</tbody></table></div><div class="dleg"><span><span class="mk" style="background:var(--verde);color:#fff">✓</span>Disponible</span><span><span class="mk" style="background:var(--rojo);color:#fff">✕</span>No disponible</span><span><span class="mk nt" style="background:var(--verde);color:#fff">✓</span>Tiene nota</span><span>Toca el nombre para ver base y notas</span></div>`;
+  if (ro) pan.classList.add('dro'); else pan.classList.remove('dro');
   pan.innerHTML = h;
   pan.querySelector('[data-nav=a]').onclick = () => cargarDispAdm(ant);
   pan.querySelector('[data-nav=s]').onclick = () => cargarDispAdm(sig);
-  pan.querySelector('[data-q]').oninput = e => { const q = norm(e.target.value); pan.querySelectorAll('tr[data-n]').forEach(r => r.style.display = q.every(x => r.dataset.n.includes(x)) ? '' : 'none'); };
+  pan.querySelector('[data-q]').oninput = e => { const q = norm(e.target.value); pan.querySelectorAll('tr[data-n]').forEach(r => r.style.display = q.every(x => r.dataset.n.includes(x)) ? '' : 'none'); pan.querySelectorAll('tr[data-sep]').forEach(r => r.style.display = q.length ? 'none' : ''); };
+  pan.querySelectorAll('td.nm[data-pi]').forEach(td => td.onclick = () => {
+    const det = pan.querySelector('tr[data-det="' + td.dataset.pi + '"]');
+    const abre = det.classList.contains('hidden');
+    det.classList.toggle('hidden', !abre); td.parentElement.classList.toggle('abierto', abre);
+  });
   if (!ro) pan.querySelectorAll('td[data-p]').forEach(td => td.onclick = async () => {
     const nx = td.dataset.e === '' ? 'si' : td.dataset.e === 'si' ? 'no' : '';
     if (!confirm(td.dataset.p + ' · ' + td.dataset.k + '\n\nCambiar a: ' + (nx === 'si' ? 'Disponible' : nx === 'no' ? 'No disponible' : 'Sin marcar') + '?')) return;
